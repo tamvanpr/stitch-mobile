@@ -23,7 +23,7 @@ jobs:
         with:
           components: rustfmt
 
-      - uses: Swatinem/rust-cache@v3
+      - uses: Swatinem/rust-cache@v2
 
       - name: Check formatting
         working-directory: rust
@@ -67,7 +67,7 @@ jobs:
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --version="${{ env.CARGO_NDK_VERSION }}" --locked
 
-      - uses: Swatinem/rust-cache@v3
+      - uses: Swatinem/rust-cache@v2
 
       - name: Build Rust native libraries
         working-directory: rust

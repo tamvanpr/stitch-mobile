@@ -39,7 +39,7 @@ jobs:
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --version="0.7.1" --locked
 
-      - uses: Swatinem/rust-cache@v3
+      - uses: Swatinem/rust-cache@v2
 
       - name: Build Rust native libraries (release)
         working-directory: rust
