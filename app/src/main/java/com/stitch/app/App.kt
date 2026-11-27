@@ -1,0 +1,23 @@
+package com.stitch.app
+
+import android.app.Application
+
+/**
+ * Application entry point.
+ *
+ * M0: minimal bootstrap. M2+ adds:
+ *  - SAF tree-permission persistence (persistable URI permissions)
+ *  - Foreground service for long export jobs (FR-11)
+ *  - DataStore settings restore (FR-13)
+ */
+class App : Application() {
+
+    override fun onCreate() {
+        super.onCreate()
+        // Pre-create cache sub-dirs used by the Rust engine.
+        val inputs = cacheDir.resolve("inputs")
+        val out = cacheDir.resolve("out")
+        if (!inputs.exists()) inputs.mkdirs()
+        if (!out.exists()) out.mkdirs()
+    }
+}

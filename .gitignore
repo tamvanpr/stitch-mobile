@@ -1,0 +1,24 @@
+# Rust build artifacts — .so are produced by CI via cargo-ndk
+app/src/main/jniLibs/**/*.so
+rust/target/
+**/*.rs.bk
+.idea/
+*.iml
+.DS_Store
+
+# Keystore — NEVER commit
+*.keystore
+*.jks
+
+# Gradle
+build/
+.gradle/
+local.properties
+
+# Debug/release APKs (CI artifacts only)
+*.apk
+*.aab
+
+# Python / node scratch
+__pycache__/
+*.pyc

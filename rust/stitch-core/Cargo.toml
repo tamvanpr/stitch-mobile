@@ -1,0 +1,24 @@
+# stitch-core
+#
+# Pure image-stitching engine (host-testable, no Android/JNI deps).
+# M0 scope: module skeleton + natural-sort + zip-slip/bomb guard +
+# deterministic synthetic fixtures so `cargo test` runs green in CI.
+# M1 fills in: probe, plan, analyze (safe-cut), render, preview.
+
+[package]
+name = "stitch-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Pure image-stitching engine for Stitch Mobile"
+
+[dependencies]
+thiserror = "2"
+
+[dev-dependencies]
+zip = { version = "2", default-features = false, features = ["deflate"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+
+[lib]
+name = "stitch_core"
+path = "src/lib.rs"

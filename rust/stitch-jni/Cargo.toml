@@ -1,0 +1,24 @@
+# stitch-jni
+#
+# Thin JNI boundary (cdylib -> libstitch_jni.so). M0: `stitch_probe`
+# hello-world that returns JSON. M1: nativeStartJob/nativePollJob/
+# nativeCancelJob with catch_unwind at every boundary.
+
+[package]
+name = "stitch-jni"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[lib]
+name = "stitch_jni"
+crate-type = ["cdylib"]
+
+[dependencies]
+jni = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+# stitch-core is host-testable; the JNI crate only *calls* into it.
+stitch-core = { path = "../stitch-core" }
