@@ -103,16 +103,15 @@ jobs:
           find app/build/outputs -type f 2>/dev/null | head -40
           echo "=== staging for upload ==="
           mkdir -p apk-out
-          # Try known output locations first, then a global fallback.
-          cp -v app/build/outputs/apk/debug/app-debug.apk apk-out/ 2>/dev/null || true
           find / -name 'app-debug.apk' -not -path '*/intermediates/*' 2>/dev/null \
-            | head -1 | xargs -r cp -v {} apk-out/
+            | while read f; do cp -v "$f" apk-out/; done
           echo "=== apk-out contents ==="
           ls -lh apk-out/ 2>/dev/null
+          echo "=== APK path resolution done ==="
 
       - name: Upload debug APK
-        if: hashFiles('apk-out/*') != ''
         uses: actions/upload-artifact@v4
         with:
           name: stitch-mobile-debug
           path: apk-out/
+          if-no-files-found: error
