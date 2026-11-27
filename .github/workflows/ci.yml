@@ -68,7 +68,7 @@ jobs:
           targets: aarch64-linux-android,armv7-linux-androideabi
 
       - name: Install cargo-ndk
-        run: cargo install cargo-ndk --version="${{ env.CARGO_NDK_VERSION }}" --locked
+        run: cargo binstall cargo-ndk 2>/dev/null || cargo install cargo-ndk
 
       - uses: Swatinem/rust-cache@v2
 
