@@ -93,19 +93,20 @@ jobs:
       - name: Gradle build + unit test
         run: |
           chmod +x ./gradlew
-          ./gradlew testDebugUnitTest :app:assembleDebug --no-daemon --stacktrace
+          ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebug
 
-      - name: Locate built APK
+      - name: Verify built APK exists
         run: |
-          echo "=== outputs tree ==="
-          find app/build/outputs -type f 2>/dev/null | head -60
-          echo "=== APK expected at: ==="
-          ls -lh app/build/outputs/apk/debug/ 2>/dev/null || echo "NOT FOUND at app/build/outputs/apk/debug/"
-          echo "=== gradle assemble output location check done ==="
+          mkdir -p apk-out
+          find /home/runner -name '*.apk' -not -path '*/intermediates/*' -type f 2>/dev/null \
+            | while read f; do cp -v "$f" apk-out/; done
+          ls -lh apk-out/ 2>/dev/null || echo "NO APK FOUND ANYWHERE"
+          find app/build -maxdepth 3 -type d 2>/dev/null | head -30
+          echo "VERIFY_DONE"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: stitch-mobile-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: apk-out/
           if-no-files-found: error
