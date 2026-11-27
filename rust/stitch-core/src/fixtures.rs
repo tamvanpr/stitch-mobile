@@ -102,7 +102,8 @@ fn gray_content_blocks(
         let off = y % span;
         if off < content_h {
             let jitter = (rng.next_u64() % 16) as u8;
-            let base = (lo + (hi - lo) * off as u8 / content_h as u8).min(255);
+            let t = off as u32;
+            let base = (lo as u32 + (hi as u32 - lo as u32) * t / content_h as u32) as u8;
             for x in 0..w {
                 let v = base
                     .wrapping_add(jitter % 4)
