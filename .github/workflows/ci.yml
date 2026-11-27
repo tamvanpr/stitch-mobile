@@ -49,15 +49,18 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Install Android SDK + NDK
-        uses: android-actions/setup-android@v3
-        with:
-          ndk-version: "${{ env.NDK_VERSION }}"
-
-      - name: Install platform & build-tools
+      - name: Install Android SDK + NDK (cmdline-tools)
         run: |
-          sdkmanager --licenses || true
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl -sSL -o "$ANDROID_HOME/cmdline-tools/latest.zip" \
+            https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -qo "$ANDROID_HOME/cmdline-tools/latest.zip" -d "$ANDROID_HOME/cmdline-tools"
+          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest" 2>/dev/null || true
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses 2>/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "ndk;${{ env.NDK_VERSION }}" "platforms;android-36" "build-tools;36.0.0"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/${{ env.NDK_VERSION }}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
 
       - name: Set up Rust (Android targets)
         uses: dtolnay/rust-toolchain@stable
