@@ -95,8 +95,18 @@ jobs:
           chmod +x ./gradlew
           ./gradlew testDebugUnitTest assembleDebug --no-daemon --stacktrace
 
+      - name: Locate built APK
+        run: |
+          echo "=== APK search ==="
+          find . -name 'app-*.apk' -not -path '*/intermediates/*' 2>/dev/null
+          find . -name '*.apk' 2>/dev/null | head -20
+          echo "=== staging for upload ==="
+          mkdir -p apk-out
+          find . -name 'app-debug.apk' -not -path '*/intermediates/*' -exec cp -v {} apk-out/ \;
+
       - name: Upload debug APK
+        if: hashFiles('apk-out') != ''
         uses: actions/upload-artifact@v4
         with:
           name: stitch-mobile-debug
-          path: app/build/outputs/apk/**
+          path: apk-out/
