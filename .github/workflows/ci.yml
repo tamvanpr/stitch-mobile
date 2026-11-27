@@ -97,15 +97,21 @@ jobs:
 
       - name: Locate built APK
         run: |
-          echo "=== APK search ==="
-          find . -name 'app-*.apk' -not -path '*/intermediates/*' 2>/dev/null
-          find . -name '*.apk' 2>/dev/null | head -20
+          echo "=== APK search (all) ==="
+          find / -name '*.apk' 2>/dev/null | grep -v intermediates | head -40
+          echo "=== outputs tree ==="
+          find app/build/outputs -type f 2>/dev/null | head -40
           echo "=== staging for upload ==="
           mkdir -p apk-out
-          find . -name 'app-debug.apk' -not -path '*/intermediates/*' -exec cp -v {} apk-out/ \;
+          # Try known output locations first, then a global fallback.
+          cp -v app/build/outputs/apk/debug/app-debug.apk apk-out/ 2>/dev/null || true
+          find / -name 'app-debug.apk' -not -path '*/intermediates/*' 2>/dev/null \
+            | head -1 | xargs -r cp -v {} apk-out/
+          echo "=== apk-out contents ==="
+          ls -lh apk-out/ 2>/dev/null
 
       - name: Upload debug APK
-        if: hashFiles('apk-out') != ''
+        if: hashFiles('apk-out/*') != ''
         uses: actions/upload-artifact@v4
         with:
           name: stitch-mobile-debug
