@@ -4,9 +4,10 @@
 //! wrapped in `catch_unwind` so a Rust panic becomes an error JSON instead
 //! of crashing the JVM (PRD §5).
 
+use jni::errors::LogErrorAndDefault;
 use jni::objects::{JClass, JString};
 use jni::sys::{jboolean, jlong, jstring};
-use jni::JNIEnv;
+use jni::{Env, EnvUnowned};
 
 use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -147,7 +148,8 @@ fn run_job(
             let out = render::render_with(&plan, std::path::Path::new(out_dir), cancel, &|p| {
                 let mut g = lock_job(&job2);
                 g.state.progress = 0.05 + p * 0.9;
-            })?;
+            })
+            .map_err(|e| e.to_string())?;
             Ok(serde_json::to_string(&serde_json::json!({
                 "files": out.files.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>(),
                 "strip_height": out.strip_height,
@@ -217,7 +219,7 @@ fn cancel_job(id: u64) -> bool {
     let jobs = registry().lock().unwrap_or_else(|e| e.into_inner());
     match jobs.get(&id) {
         Some(job) => {
-            job.cancel.store(true, Ordering::Relaxed);
+            lock_job(job).cancel.store(true, Ordering::Relaxed);
             lock_job(job).state.state = "cancelled".into();
             true
         }
@@ -229,62 +231,62 @@ fn cancel_job(id: u64) -> bool {
 // JNI exports
 // ---------------------------------------------------------------------------
 
-fn from_jstring(env: &mut JNIEnv<'_>, s: &JString<'_>) -> String {
-    catch_unwind(AssertUnwindSafe(|| env.get_string(s).map(|v| v.into())))
-        .ok()
-        .flatten()
-        .unwrap_or_default()
-}
-
-fn to_jstring(env: &mut JNIEnv<'_>, value: String) -> jstring {
-    catch_unwind(AssertUnwindSafe(|| env.new_string(value)))
-        .ok()
-        .flatten()
-        .map(|s| s.into_raw())
-        .unwrap_or(std::ptr::null_mut())
-}
+/// Every JNI export uses `EnvUnowned::with_env`, which catches panics and
+/// resolves JNI errors to a default value — no Rust panic may cross into
+/// the JVM (PRD §5).
 
 #[no_mangle]
 pub extern "system" fn Java_com_stitch_app_core_NativeBridge_nativeProbe<'local>(
-    mut env: JNIEnv<'local>,
+    mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     inputs_json: JString<'local>,
 ) -> jstring {
-    let inputs = from_jstring(&mut env, &inputs_json);
-    let result = catch_unwind(AssertUnwindSafe(|| ffi::native_probe(&inputs)))
-        .unwrap_or_else(|_| error_json("native panic"));
-    to_jstring(&mut env, result)
+    env.with_env(|env: &mut Env<'local>| -> jni::errors::Result<jstring> {
+        let inputs: String = env.get_string(&inputs_json)?.into();
+        let result = catch_unwind(AssertUnwindSafe(|| ffi::native_probe(&inputs)))
+            .unwrap_or_else(|_| error_json("native panic"));
+        Ok(env.new_string(result)?.into_raw())
+    })
+    .resolve::<LogErrorAndDefault>()
 }
 
 #[no_mangle]
 pub extern "system" fn Java_com_stitch_app_core_NativeBridge_nativeStartJob<'local>(
-    mut env: JNIEnv<'local>,
+    mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     kind: JString<'local>,
     params_json: JString<'local>,
 ) -> jlong {
-    let kind = from_jstring(&mut env, &kind);
-    let params = from_jstring(&mut env, &params_json);
-    let result = catch_unwind(AssertUnwindSafe(|| start_job(&kind, &params))).unwrap_or(0) as jlong;
-    result
+    env.with_env(|env: &mut Env<'local>| -> jni::errors::Result<jlong> {
+        let kind: String = env.get_string(&kind)?.into();
+        let params: String = env.get_string(&params_json)?.into();
+        Ok(catch_unwind(AssertUnwindSafe(|| start_job(&kind, &params))).unwrap_or(0) as jlong)
+    })
+    .resolve::<LogErrorAndDefault>()
 }
 
 #[no_mangle]
 pub extern "system" fn Java_com_stitch_app_core_NativeBridge_nativePollJob<'local>(
-    mut env: JNIEnv<'local>,
+    mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     id: jlong,
 ) -> jstring {
-    let result = catch_unwind(AssertUnwindSafe(|| poll_job(id as u64)))
-        .unwrap_or_else(|_| error_json("native panic"));
-    to_jstring(&mut env, result)
+    env.with_env(|env: &mut Env<'local>| -> jni::errors::Result<jstring> {
+        let result = catch_unwind(AssertUnwindSafe(|| poll_job(id as u64)))
+            .unwrap_or_else(|_| error_json("native panic"));
+        Ok(env.new_string(result)?.into_raw())
+    })
+    .resolve::<LogErrorAndDefault>()
 }
 
 #[no_mangle]
 pub extern "system" fn Java_com_stitch_app_core_NativeBridge_nativeCancelJob<'local>(
-    _env: JNIEnv<'local>,
+    mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     id: jlong,
 ) -> jboolean {
-    catch_unwind(AssertUnwindSafe(|| cancel_job(id as u64))).unwrap_or(false) as jboolean
+    env.with_env(|_: &mut Env<'local>| -> jni::errors::Result<jboolean> {
+        Ok(catch_unwind(AssertUnwindSafe(|| cancel_job(id as u64))).unwrap_or(false) as jboolean)
+    })
+    .resolve::<LogErrorAndDefault>()
 }
