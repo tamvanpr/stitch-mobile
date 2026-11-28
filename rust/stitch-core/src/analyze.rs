@@ -133,17 +133,21 @@ pub fn analyze(
 
     // Reference background from the median luma of quiet rows. A band whose
     // color differs from it is likely content (e.g. a speech balloon).
-    let mut quiet_lumas: Vec<u8> = quiet
+    // Mode, not median: content gradients can make most rows "quiet", while
+    // the true background is the single most repeated luma value.
+    let mut histogram = [0u32; 256];
+    for (y, q) in quiet.iter().enumerate() {
+        if *q {
+            let bucket = means[y].round().clamp(0.0, 255.0) as usize;
+            histogram[bucket] += 1;
+        }
+    }
+    let bg_luma = histogram
         .iter()
         .enumerate()
-        .filter(|(_, q)| **q)
-        .map(|(y, _)| means[y].round() as u8)
-        .collect();
-    quiet_lumas.sort_unstable();
-    let bg_luma = quiet_lumas
-        .get(quiet_lumas.len() / 2)
-        .copied()
-        .unwrap_or(255) as f32;
+        .max_by_key(|(_, count)| **count)
+        .map(|(value, _)| value as f32)
+        .unwrap_or(255.0);
 
     // Keep bands that look like gutters: long enough, not too wide, and
     // matching the strip background color.
