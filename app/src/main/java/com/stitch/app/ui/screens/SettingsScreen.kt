@@ -1,17 +1,23 @@
 package com.stitch.app.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -35,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
+import com.stitch.app.data.CrashLogger
 import com.stitch.app.data.Session
 import com.stitch.app.ui.theme.AppShape
 import com.stitch.app.ui.tr
@@ -144,6 +151,32 @@ fun SettingsScreen(nav: NavHostController) {
                     },
                     leadingContent = { Icon(Icons.Filled.Info, contentDescription = null) },
                 )
+            }
+
+            Session.lastCrash.value?.let { log ->
+                Spacer(Modifier.height(16.dp))
+                SettingsCard(tr("Error terakhir" to "Last error")) {
+                    SelectionContainer {
+                        Text(
+                            text = log,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row {
+                        Button(onClick = {
+                            val clipboard = context.getSystemService(ClipboardManager::class.java)
+                            clipboard?.setPrimaryClip(ClipData.newPlainText("stitch-error", log))
+                            Session.message.value = tr("Tersalin" to "Copied")
+                        }) { Text(tr("Salin" to "Copy")) }
+                        Spacer(Modifier.width(8.dp))
+                        Button(onClick = {
+                            CrashLogger.clear(context)
+                            Session.lastCrash.value = null
+                        }) { Text(tr("Hapus" to "Clear")) }
+                    }
+                }
             }
             Spacer(Modifier.height(24.dp))
         }

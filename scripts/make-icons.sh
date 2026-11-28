@@ -35,12 +35,9 @@ cat > "$RES/values/ic_launcher_background.xml" <<XML
 </resources>
 XML
 
-# 3. Foreground content: trim transparent edges, fit to the 66% safe zone.
-if awk -v m="$ALPHA_MEAN" 'BEGIN { exit !(m < 0.99) }'; then
-  "$CONV" "$TMP/norm.png" -trim +repage "$TMP/content.png"
-else
-  cp "$TMP/norm.png" "$TMP/content.png"
-fi
+# 3. Foreground content: keep the original composition (including its
+# transparent margins), fitted to the 66% adaptive safe zone.
+cp "$TMP/norm.png" "$TMP/content.png"
 
 for entry in mdpi:108 hdpi:162 xhdpi:216 xxhdpi:324 xxxhdpi:432; do
   density="${entry%%:*}"
@@ -86,7 +83,7 @@ for entry in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
 done
 
 echo "logo source : $SRC"
-echo "content bbox: $BBOX (trimmed from 1024x1024)"
+echo "content bbox: $BBOX (original 1024x1024 canvas, not cropped)"
 echo "alpha       : $ALPHA_PCT%"
 echo "background  : $BG_HEX"
 identify -format 'foreground: %wx%h %[channels]\n' \

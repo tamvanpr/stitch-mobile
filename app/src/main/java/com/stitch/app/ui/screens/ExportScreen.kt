@@ -120,12 +120,14 @@ fun ExportScreen(nav: NavHostController) {
                         Session.message.value = "Gagal: ${result.error ?: result.state}"
                     }
                 } catch (t: Throwable) {
+                    Session.logError(context, "export", t)
                     Session.message.value = "Error: ${t.message ?: t::class.simpleName}"
                 } finally {
                     ExportService.stop(context)
                 }
             }
         } catch (t: Throwable) {
+            Session.logError(context, "export-start", t)
             Session.message.value = "Error: ${t.message ?: t::class.simpleName}"
         }
     }

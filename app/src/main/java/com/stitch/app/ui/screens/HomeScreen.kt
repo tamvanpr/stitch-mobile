@@ -80,6 +80,7 @@ fun HomeScreen(nav: NavHostController) {
                 Session.message.value =
                     "Staged ${report.staged.size}, skipped ${report.skipped.size}"
             } catch (t: Throwable) {
+                Session.logError(context, "home", t)
                 Session.message.value = "Gagal: ${t.message ?: t::class.simpleName}"
             } finally {
                 busy.value = false
@@ -131,6 +132,7 @@ fun HomeScreen(nav: NavHostController) {
                     Session.message.value = "ZIP gagal: ${status.error ?: status.state}"
                 }
             } catch (t: Throwable) {
+                Session.logError(context, "home", t)
                 Session.message.value = "Gagal: ${t.message ?: t::class.simpleName}"
             } finally {
                 busy.value = false

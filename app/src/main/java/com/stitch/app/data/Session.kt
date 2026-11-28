@@ -69,6 +69,7 @@ object Session {
     val jobId = mutableStateOf(0L)
     val jobStatus = mutableStateOf(NativeBridge.JobStatus("idle"))
     val message = mutableStateOf("")
+    val lastCrash = mutableStateOf<String?>(null)
     val resultFiles = mutableStateOf<List<String>>(emptyList())
     val stripPath = mutableStateOf("")
     val cuts = mutableStateOf<List<Int>>(emptyList())
@@ -77,6 +78,13 @@ object Session {
 
     fun load(ctx: Context) {
         settings.value = SettingsStore.load(ctx)
+        lastCrash.value = CrashLogger.load(ctx)
+    }
+
+    fun logError(ctx: Context, tag: String, error: Throwable) {
+        val text = CrashLogger.format(tag, error)
+        CrashLogger.save(ctx, text)
+        lastCrash.value = text
     }
 
     fun updateSettings(ctx: Context, block: (Settings) -> Settings) {

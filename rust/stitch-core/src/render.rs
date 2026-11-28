@@ -87,7 +87,7 @@ pub fn render_with(
         .sum::<u32>()
         .saturating_add(gap.saturating_mul((n - 1) as u32));
     let strip_bytes = strip_width as u64 * total_h as u64 * 4;
-    if strip_bytes > 700 * 1024 * 1024 {
+    if strip_bytes > 300 * 1024 * 1024 {
         return Err(RenderError::Plan(format!(
             "strip terlalu besar (~{} MB); kurangi jumlah/gambar",
             strip_bytes / 1024 / 1024
