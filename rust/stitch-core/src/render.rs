@@ -139,8 +139,7 @@ pub fn render_with(
         if cancel.load(Ordering::Relaxed) {
             return Err(RenderError::Cancelled);
         }
-        let slice: RgbaImage =
-            imageops::crop_imm(&strip, 0, y0, strip_width, y1 - y0).to_image();
+        let slice: RgbaImage = imageops::crop_imm(&strip, 0, y0, strip_width, y1 - y0).to_image();
         let path = out_dir.join(format!(
             "{}_{:03}.{}",
             plan.prefix,
