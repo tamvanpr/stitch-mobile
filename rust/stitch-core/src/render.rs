@@ -7,6 +7,7 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use image::metadata::Orientation;
 use image::{imageops, DynamicImage, ImageDecoder, ImageReader, RgbaImage};
 
 use crate::plan::{OutputFormat, OutputMode, Plan};
@@ -62,50 +63,65 @@ pub fn render_with(
     std::fs::create_dir_all(out_dir)?;
     progress(0.02);
 
-    // Load inputs at natural size, honoring EXIF orientation.
-    let mut pages: Vec<RgbaImage> = Vec::with_capacity(plan.inputs.len());
+    // First pass: oriented dimensions from headers only. This keeps RAM low
+    // on 4 GB devices — no page pixel buffers are held at this stage.
     let n = plan.inputs.len();
+    let mut heights = Vec::with_capacity(n);
+    let mut strip_width = 0u32;
     for (i, input) in plan.inputs.iter().enumerate() {
         if cancel.load(Ordering::Relaxed) {
             return Err(RenderError::Cancelled);
         }
-        progress(0.05 + 0.65 * (i as f32 / n as f32));
-        pages.push(load_page(&input.path)?);
+        progress(0.02 + 0.08 * (i as f32 / n as f32));
+        let (w, h) = oriented_dims(&input.path)?;
+        strip_width = strip_width.max(w);
+        heights.push(h);
     }
-
-    // Strip width = widest oriented input; no scaling anywhere (FR-05).
-    let strip_width = pages.iter().map(|p| p.width()).max().unwrap_or(0);
     if strip_width == 0 {
         return Err(RenderError::Plan("zero-width input".into()));
     }
 
-    let bg = parse_color(&plan.background);
     let gap = plan.gap;
-    let total_h: u32 = pages
+    let total_h: u32 = heights
         .iter()
-        .map(|p| p.height())
         .sum::<u32>()
-        .saturating_add(gap.saturating_mul((pages.len().saturating_sub(1)) as u32));
+        .saturating_add(gap.saturating_mul((n - 1) as u32));
+    let strip_bytes = strip_width as u64 * total_h as u64 * 4;
+    if strip_bytes > 700 * 1024 * 1024 {
+        return Err(RenderError::Plan(format!(
+            "strip terlalu besar (~{} MB); kurangi jumlah/gambar",
+            strip_bytes / 1024 / 1024
+        )));
+    }
+
+    let bg = parse_color(&plan.background);
     let mut strip = RgbaImage::new(strip_width, total_h);
     for p in strip.pixels_mut() {
         *p = bg;
     }
 
+    // Second pass: decode and copy one page at a time, then drop it.
     let mut y = 0u32;
-    for page in &pages {
+    for (i, input) in plan.inputs.iter().enumerate() {
         if cancel.load(Ordering::Relaxed) {
             return Err(RenderError::Cancelled);
         }
+        progress(0.10 + 0.65 * (i as f32 / n as f32));
+        let page = load_page(&input.path)?;
         let page_w = page.width() as usize;
         let x0 = ((strip_width - page.width()) / 2) as usize;
         for py in 0..page.height() as usize {
+            if py % 64 == 0 && cancel.load(Ordering::Relaxed) {
+                return Err(RenderError::Cancelled);
+            }
             let src = &page.as_raw()[py * page_w * 4..(py + 1) * page_w * 4];
             let pixel_start = (y as usize + py) * strip_width as usize + x0;
             let byte_start = pixel_start * 4;
             let dst = &mut strip.as_mut()[byte_start..byte_start + page_w * 4];
             dst.copy_from_slice(src);
         }
-        y = y.saturating_add(page.height()).saturating_add(gap);
+        y = y.saturating_add(heights[i]).saturating_add(gap);
+        drop(page);
     }
     progress(0.75);
 
@@ -130,7 +146,7 @@ pub fn render_with(
 
     if matches!(plan.output_mode, OutputMode::Strip | OutputMode::Both) {
         let path = out_dir.join(format!("{}_000.{}", plan.prefix, plan.format.ext()));
-        write_image(&DynamicImage::ImageRgba8(strip.clone()), &path, plan)?;
+        write_image(&strip, &path, plan)?;
         out.files.push(path);
         progress(0.85);
     }
@@ -147,13 +163,29 @@ pub fn render_with(
             i + 1,
             plan.format.ext()
         ));
-        write_image(&DynamicImage::ImageRgba8(slice), &path, plan)?;
+        write_image(&slice, &path, plan)?;
         out.files.push(path);
         progress(0.85 + 0.15 * ((i + 1) as f32 / total_slices as f32));
     }
 
     progress(1.0);
     Ok(out)
+}
+
+/// Oriented dimensions from the header only (no full decode).
+fn oriented_dims(path: &str) -> Result<(u32, u32), RenderError> {
+    let reader = ImageReader::open(path)?;
+    let mut decoder = reader.into_decoder()?;
+    let (w, h) = decoder.dimensions();
+    let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
+    let swapped = matches!(
+        orientation,
+        Orientation::Rotate90
+            | Orientation::Rotate270
+            | Orientation::Rotate90FlipH
+            | Orientation::Rotate270FlipH
+    );
+    Ok(if swapped { (h, w) } else { (w, h) })
 }
 
 /// Decode one input and apply its EXIF orientation.
@@ -201,18 +233,15 @@ fn slice_boundaries(plan: &Plan, total_h: u32) -> Result<Vec<(u32, u32)>, Render
     Ok(edges.windows(2).map(|w| (w[0], w[1])).collect())
 }
 
-fn write_image(img: &DynamicImage, path: &Path, plan: &Plan) -> Result<(), RenderError> {
+fn write_image(img: &RgbaImage, path: &Path, plan: &Plan) -> Result<(), RenderError> {
     match plan.format {
-        OutputFormat::Png => img.save(path)?,
-        OutputFormat::Jpeg => {
-            let mut f = std::fs::File::create(path)?;
-            let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut f, plan.quality);
-            img.write_with_encoder(encoder)?;
-        }
-        OutputFormat::WebP => {
-            // `image`'s WebP encoder has no public quality knob; M4 can
-            // swap in `image-webp` for FR-14 quality stepping.
+        OutputFormat::Png | OutputFormat::WebP => {
             img.save(path)?;
+        }
+        OutputFormat::Jpeg => {
+            let f = std::fs::File::create(path)?;
+            let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(f, plan.quality);
+            img.write_with_encoder(encoder)?;
         }
     }
     Ok(())
