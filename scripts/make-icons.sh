@@ -13,10 +13,9 @@ fi
 if command -v magick >/dev/null 2>&1; then CONV="magick"; else CONV="convert"; fi
 
 RES="$ROOT/app/src/main/res"
-ART="$ROOT/artifacts"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-mkdir -p "$ART" "$RES/values"
+mkdir -p "$RES/values"
 
 # 1. Normalize to a 1024px RGBA PNG, preserving any transparency.
 "$CONV" "$SRC" -background none -alpha on -resize 1024x1024 \
@@ -95,12 +94,10 @@ for entry in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
   legacy "$px" "$dir/ic_launcher_round.png" round
 done
 
-# 5. Play Store 512px opaque icon, shipped as a CI artifact.
-legacy 512 "$ART/playstore-icon.png" none
-
 echo "logo source : $SRC"
 echo "content bbox: $BBOX (trimmed from 1024x1024)"
 echo "alpha       : $ALPHA_PCT%"
 echo "background  : $BG_HEX"
-identify -format 'generated  : %wx%h %[channels]\n' "$ART/playstore-icon.png"
+identify -format 'foreground: %wx%h %[channels]\n' \
+  "$RES/mipmap-xxxhdpi/ic_launcher_foreground.png"
 echo "icons generated from the final scissors logo"

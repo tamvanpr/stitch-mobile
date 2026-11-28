@@ -80,6 +80,9 @@ jobs:
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > app/keystore-release.jks
           test -s app/keystore-release.jks || { echo "::error::Decoded keystore is empty"; exit 1; }
 
+      - name: Install ImageMagick
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
+
       - name: Generate launcher icons from final logo
         run: bash scripts/make-icons.sh
 
@@ -99,7 +102,5 @@ jobs:
         with:
           tag_name: ${{ inputs.version }}
           name: ${{ inputs.version }}
-          files: |
-            app/build/outputs/apk/release/app-release.apk
-            artifacts/playstore-icon.png
+          files: app/build/outputs/apk/release/app-release.apk
           draft: false

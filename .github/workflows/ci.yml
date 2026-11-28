@@ -87,6 +87,9 @@ jobs:
           test -f app/src/main/jniLibs/armeabi-v7a/libstitch_jni.so
           echo "jniLibs OK"
 
+      - name: Install ImageMagick
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
+
       - name: Generate launcher icons from final logo
         run: bash scripts/make-icons.sh
 
@@ -113,9 +116,4 @@ jobs:
           path: apk-out/
           if-no-files-found: error
 
-      - name: Upload Play Store icon
-        uses: actions/upload-artifact@v4
-        with:
-          name: stitch-mobile-icon
-          path: artifacts/playstore-icon.png
-          if-no-files-found: error
+
