@@ -60,7 +60,13 @@ pub fn extract_images(archive: &str, out_dir: &str) -> Result<ExtractionReport, 
             .unwrap_or("page");
         let safe_base: String = base
             .chars()
-            .map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_' { c } else { '_' })
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_' {
+                    c
+                } else {
+                    '_'
+                }
+            })
             .collect();
         let dest = Path::new(out_dir).join(format!("z_{i:04}_{safe_base}"));
         let mut src = zip

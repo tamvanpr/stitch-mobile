@@ -105,7 +105,8 @@ pub fn render_with(
         }
         let page_w = page.width();
         for py in 0..page.height() {
-            let src = &page.as_raw()[py as usize * page_w as usize..(py + 1) as usize * page_w as usize];
+            let src =
+                &page.as_raw()[py as usize * page_w as usize..(py + 1) as usize * page_w as usize];
             let dst = &mut strip.as_mut()[(y + py) as usize * plan.width as usize
                 ..((y + py + 1) as usize) * plan.width as usize];
             dst.copy_from_slice(src);
@@ -345,7 +346,10 @@ mod tests {
             .iter()
             .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
             .collect();
-        assert_eq!(names, vec!["strip_001.png", "strip_002.png", "strip_003.png"]);
+        assert_eq!(
+            names,
+            vec!["strip_001.png", "strip_002.png", "strip_003.png"]
+        );
         for f in &out.files {
             assert!(image::open(f).unwrap().height() <= 200);
         }

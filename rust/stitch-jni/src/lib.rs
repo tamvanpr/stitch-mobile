@@ -160,10 +160,7 @@ fn run_job(
                 .get("strip")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| "missing strip".to_string())?;
-            let max_h = cfg
-                .get("max_h")
-                .and_then(|v| v.as_u64())
-                .unwrap_or(10_000) as usize;
+            let max_h = cfg.get("max_h").and_then(|v| v.as_u64()).unwrap_or(10_000) as usize;
             let sensitivity = cfg
                 .get("sensitivity")
                 .and_then(|v| v.as_str())
@@ -268,8 +265,7 @@ pub extern "system" fn Java_com_stitch_app_core_NativeBridge_nativeStartJob<'loc
 ) -> jlong {
     let kind = from_jstring(&mut env, &kind);
     let params = from_jstring(&mut env, &params_json);
-    let result = catch_unwind(AssertUnwindSafe(|| start_job(&kind, &params)))
-        .unwrap_or(0) as jlong;
+    let result = catch_unwind(AssertUnwindSafe(|| start_job(&kind, &params))).unwrap_or(0) as jlong;
     result
 }
 
@@ -290,6 +286,5 @@ pub extern "system" fn Java_com_stitch_app_core_NativeBridge_nativeCancelJob<'lo
     _class: JClass<'local>,
     id: jlong,
 ) -> jboolean {
-    catch_unwind(AssertUnwindSafe(|| cancel_job(id as u64)))
-        .unwrap_or(false) as jboolean
+    catch_unwind(AssertUnwindSafe(|| cancel_job(id as u64))).unwrap_or(false) as jboolean
 }

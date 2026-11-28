@@ -236,8 +236,7 @@ pub fn analyze_strip(
     let small = img
         .resize_exact(aw as u32, ah as u32, image::imageops::FilterType::Triangle)
         .to_luma8();
-    analyze(small.as_raw(), aw, ah, h0 as usize, max_h, sensitivity)
-        .map_err(|e| e.to_string())
+    analyze(small.as_raw(), aw, ah, h0 as usize, max_h, sensitivity).map_err(|e| e.to_string())
 }
 
 /// Population standard deviation of a luminance row.
