@@ -41,9 +41,15 @@ toolchain is required.
 |---|---|
 | `rust-test` | `cargo fmt --check`, `cargo test -p stitch-core --release`, `cargo build --release` (39 core tests). |
 | `build-apk` | SDK/NDK 28.2.13676358 → cargo-ndk arm64 + arm32 → `./gradlew :app:testDebugUnitTest :app:assembleDebug`. |
-| `release.yml` | Tag `v*` → signed release APK uploaded to GitHub Release. |
+| `release.yml` | Manual only (`workflow_dispatch` with required `version` input) → signed release APK uploaded to GitHub Release. |
 
 Debug APK artifact: `stitch-mobile-debug` on each green CI run.
+
+**Release policy (permanent):** agents are forbidden to create tags, push
+tags, or publish GitHub releases. Only the repository owner may start a
+release, manually from Actions with a `version` input. Daily builds produce
+the `stitch-mobile-debug` artifact via `ci.yml`; that build/test flow is not
+changed by release work.
 
 ## Release prerequisites
 
