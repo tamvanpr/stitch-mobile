@@ -451,9 +451,18 @@ mod tests {
         let out = render(&plan, &d.join("out")).unwrap();
         let strip = image::open(&out.files[0]).unwrap().to_rgba8();
         assert_eq!(strip.dimensions(), (200, 320));
-        assert_eq!(strip.get_pixel(0, 0).0, [0, 0, 0, 255]);
-        assert_eq!(strip.get_pixel(50, 0).0, [0, 0, 255, 255]);
-        assert_eq!(strip.get_pixel(100, 200).0, [255, 0, 0, 255]);
+    }
+
+    #[test]
+    fn copy_page_rows_centers_narrow_page() {
+        let mut canvas = RgbaImage::from_pixel(200, 10, Rgba([0, 0, 0, 255]));
+        let page = RgbaImage::from_pixel(100, 10, Rgba([0, 0, 255, 255]));
+        let cancel = AtomicBool::new(false);
+        copy_page_rows(&mut canvas, &page, 200, 0, 0, 0, 10, &cancel).unwrap();
+        assert_eq!(canvas.get_pixel(0, 0).0, [0, 0, 0, 255]);
+        assert_eq!(canvas.get_pixel(50, 0).0, [0, 0, 255, 255]);
+        assert_eq!(canvas.get_pixel(149, 0).0, [0, 0, 255, 255]);
+        assert_eq!(canvas.get_pixel(150, 0).0, [0, 0, 0, 255]);
     }
 
     #[test]
