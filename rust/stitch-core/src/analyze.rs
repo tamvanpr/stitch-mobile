@@ -93,7 +93,8 @@ pub fn analyze(
 
     // Downsample factor: how many full-res px each analysis px represents.
     let ds = (full_height as f64 / height as f64).max(1.0);
-    let min_band_full = 6.0_f64 * ds; // PRD §7: band ≥ 6 px full-res
+    // PRD section 7: band must be at least 6 full-res px.
+    let min_band_full = 6.0_f64 * ds;
     // Very wide quiet regions are usually balloon interiors or blank pages,
     // not gutters. Cap the band width so cuts stay narrow and predictable.
     let max_band_full = (0.01 * max_h as f64).max(48.0);
