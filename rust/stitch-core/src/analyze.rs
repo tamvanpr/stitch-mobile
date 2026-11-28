@@ -94,13 +94,19 @@ pub fn analyze(
     // Downsample factor: how many full-res px each analysis px represents.
     let ds = (full_height as f64 / height as f64).max(1.0);
     let min_band_full = 6.0_f64 * ds; // PRD §7: band ≥ 6 px full-res
+    // Very wide quiet regions are usually balloon interiors or blank pages,
+    // not gutters. Cap the band width so cuts stay narrow and predictable.
+    let max_band_full = (0.01 * max_h as f64).max(48.0);
 
     // 1. Per-row stats.
     let mut stds: Vec<f32> = Vec::with_capacity(height);
     let mut edges: Vec<f32> = Vec::with_capacity(height);
+    let mut means: Vec<f32> = Vec::with_capacity(height);
     for y in 0..height {
-        stds.push(row_stddev(&luma[y * width..(y + 1) * width]));
+        let row = &luma[y * width..(y + 1) * width];
+        stds.push(row_stddev(row));
         edges.push(row_edge_energy(&luma, width, height, y));
+        means.push(row_mean(row));
     }
 
     // 2. Quiet rows.
@@ -124,17 +130,41 @@ pub fn analyze(
         }
     }
 
-    // Keep only bands long enough at full resolution.
+    // Reference background from the median luma of quiet rows. A band whose
+    // color differs from it is likely content (e.g. a speech balloon).
+    let mut quiet_lumas: Vec<u8> = quiet
+        .iter()
+        .enumerate()
+        .filter(|(_, q)| **q)
+        .map(|(y, _)| means[y].round() as u8)
+        .collect();
+    quiet_lumas.sort_unstable();
+    let bg_luma = quiet_lumas
+        .get(quiet_lumas.len() / 2)
+        .copied()
+        .unwrap_or(255) as f32;
+
+    // Keep bands that look like gutters: long enough, not too wide, and
+    // matching the strip background color.
     let candidates: Vec<&(usize, usize)> = bands
         .iter()
-        .filter(|(s, e)| ((e - s) as f64) * ds >= min_band_full)
+        .filter(|(s, e)| {
+            let full_len = ((e - s) as f64) * ds;
+            if full_len < min_band_full || full_len > max_band_full {
+                return false;
+            }
+            let band_mean: f32 = means[*s..*e].iter().sum::<f32>() / (e - s) as f32;
+            (band_mean - bg_luma).abs() <= 10.0
+        })
         .collect();
 
     // 4. Place cuts.
     let n_cuts = full_height.div_ceil(max_h);
     let mut cuts: Vec<ProposedCut> = Vec::with_capacity(n_cuts);
-    let window_max = (0.3 * max_h as f64) as usize;
-    let window_px = window_max.min(800);
+    // Wider search than PRD's 0.3*maxH: a gutter a bit earlier is still safe
+    // and avoids falling back into content.
+    let window_px = (0.6 * max_h as f64) as usize;
+    let window_px = window_px.min(1200);
 
     let mut last_cut = 0usize;
     for k in 0..n_cuts {
@@ -142,10 +172,15 @@ pub fn analyze(
         if ideal >= full_height {
             break;
         }
-        // Analysis-resolution window.
+        // Analysis-resolution window, never before the previous cut.
         let ideal_ds = (ideal as f64 / ds) as usize;
-        let win_lo = ideal_ds.saturating_sub((window_px as f64 / ds) as usize);
+        let back = (window_px as f64 / ds) as usize;
+        let last_ds = (last_cut as f64 / ds) as usize;
+        let win_lo = ideal_ds.saturating_sub(back).max(last_ds + 1);
         let win_hi = ideal_ds.min(height - 1);
+        if win_lo > win_hi {
+            break;
+        }
 
         // Find the candidate band in [win_lo, win_hi] closest to ideal_ds.
         let mut best: Option<(&usize, &usize, usize)> = None; // (start, end, dist)
@@ -180,12 +215,14 @@ pub fn analyze(
             });
             last_cut = cut_full;
         } else {
-            // Fallback: minimum-edge-energy row in window.
+            // Fallback: quietest row, preferring rows that match the
+            // background color too. Still flagged as high risk in the UI.
             let mut min_y = win_lo;
-            let mut min_e = f32::MAX;
+            let mut min_score = f32::MAX;
             for y in win_lo..=win_hi {
-                if edges[y] < min_e {
-                    min_e = edges[y];
+                let score = edges[y] + 0.5 * (means[y] - bg_luma).abs();
+                if score < min_score {
+                    min_score = score;
                     min_y = y;
                 }
             }
@@ -237,6 +274,14 @@ pub fn analyze_strip(
         .resize_exact(aw as u32, ah as u32, image::imageops::FilterType::Triangle)
         .to_luma8();
     analyze(small.as_raw(), aw, ah, h0 as usize, max_h, sensitivity).map_err(|e| e.to_string())
+}
+
+/// Mean luminance of a row (0-255).
+fn row_mean(row: &[u8]) -> f32 {
+    if row.is_empty() {
+        return 0.0;
+    }
+    row.iter().map(|&v| v as f32).sum::<f32>() / row.len() as f32
 }
 
 /// Population standard deviation of a luminance row.
