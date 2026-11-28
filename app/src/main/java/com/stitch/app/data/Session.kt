@@ -17,7 +17,7 @@ data class Settings(
     val background: String = "#FFFFFF",
     val quality: Int = 90,
     val format: String = "jpeg",
-    val outputMode: String = "both",
+    val outputMode: String = "slices",
     val sensitivity: String = "low",
     val sizeCapMb: Int = 0,
 )

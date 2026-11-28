@@ -154,6 +154,7 @@ fn run_job(
                 "files": out.files.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>(),
                 "strip_height": out.strip_height,
                 "n_slices": out.n_slices,
+                "warnings": out.warnings,
             }))
             .unwrap_or_else(|_| "{}".into()))
         }

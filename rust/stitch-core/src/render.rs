@@ -3,6 +3,10 @@
 //! No width normalization: the strip uses the widest input at natural size.
 //! Narrower pages are centered horizontally over the background color.
 //! EXIF orientation is applied before layout.
+//!
+//! Memory: slices are rendered directly into per-slice canvases, so a 200-page
+//! strip never has to exist in RAM. The full strip is only assembled when it
+//! is small enough (and requested by the output mode).
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -11,6 +15,9 @@ use image::metadata::Orientation;
 use image::{imageops, DynamicImage, GenericImageView, ImageDecoder, ImageReader, RgbaImage};
 
 use crate::plan::{OutputFormat, OutputMode, Plan};
+
+/// Keep native peak low enough for 4 GB devices (PRD FR-07: ~300 MB).
+const MAX_STRIP_BYTES: u64 = 300 * 1024 * 1024;
 
 /// Render result.
 #[derive(Debug)]
@@ -21,6 +28,8 @@ pub struct RenderOutput {
     pub strip_height: u32,
     /// Number of slices produced (0 for strip-only mode).
     pub n_slices: usize,
+    /// Non-fatal notes, e.g. "full strip skipped".
+    pub warnings: Vec<String>,
 }
 
 /// Error type for render failures.
@@ -63,8 +72,7 @@ pub fn render_with(
     std::fs::create_dir_all(out_dir)?;
     progress(0.02);
 
-    // First pass: oriented dimensions from headers only. This keeps RAM low
-    // on 4 GB devices — no page pixel buffers are held at this stage.
+    // Headers only: oriented dimensions without decoding any pixels.
     let n = plan.inputs.len();
     let mut heights = Vec::with_capacity(n);
     let mut strip_width = 0u32;
@@ -72,7 +80,7 @@ pub fn render_with(
         if cancel.load(Ordering::Relaxed) {
             return Err(RenderError::Cancelled);
         }
-        progress(0.02 + 0.08 * (i as f32 / n as f32));
+        progress(0.02 + 0.06 * (i as f32 / n as f32));
         let (w, h) = oriented_dims(&input.path)?;
         strip_width = strip_width.max(w);
         heights.push(h);
@@ -81,82 +89,71 @@ pub fn render_with(
         return Err(RenderError::Plan("zero-width input".into()));
     }
 
+    let cap = plan.format.max_dim();
+    if strip_width > cap {
+        return Err(RenderError::Plan(format!(
+            "width {} exceeds {}px {} cap",
+            strip_width,
+            cap,
+            plan.format.ext()
+        )));
+    }
     let gap = plan.gap;
     let total_h: u32 = heights
         .iter()
         .sum::<u32>()
         .saturating_add(gap.saturating_mul((n - 1) as u32));
     let strip_bytes = strip_width as u64 * total_h as u64 * 4;
-    if strip_bytes > 300 * 1024 * 1024 {
-        return Err(RenderError::Plan(format!(
-            "strip terlalu besar (~{} MB); kurangi jumlah/gambar",
-            strip_bytes / 1024 / 1024
-        )));
-    }
-
-    let bg = parse_color(&plan.background);
-    let mut strip = RgbaImage::new(strip_width, total_h);
-    for p in strip.pixels_mut() {
-        *p = bg;
-    }
-
-    // Second pass: decode and copy one page at a time, then drop it.
-    let mut y = 0u32;
-    for (i, input) in plan.inputs.iter().enumerate() {
-        if cancel.load(Ordering::Relaxed) {
-            return Err(RenderError::Cancelled);
-        }
-        progress(0.10 + 0.65 * (i as f32 / n as f32));
-        let page = load_page(&input.path)?;
-        let page_w = page.width() as usize;
-        let x0 = ((strip_width - page.width()) / 2) as usize;
-        for py in 0..page.height() as usize {
-            if py % 64 == 0 && cancel.load(Ordering::Relaxed) {
-                return Err(RenderError::Cancelled);
-            }
-            let src = &page.as_raw()[py * page_w * 4..(py + 1) * page_w * 4];
-            let pixel_start = (y as usize + py) * strip_width as usize + x0;
-            let byte_start = pixel_start * 4;
-            let dst = &mut strip.as_mut()[byte_start..byte_start + page_w * 4];
-            dst.copy_from_slice(src);
-        }
-        y = y.saturating_add(heights[i]).saturating_add(gap);
-        drop(page);
-    }
-    progress(0.75);
-
-    // Format caps (PRD §8).
-    let cap = plan.format.max_dim();
-    if strip_width > cap || total_h > cap {
-        return Err(RenderError::Plan(format!(
-            "{}×{} exceeds {}px {} cap",
-            strip_width,
-            total_h,
-            cap,
-            plan.format.ext()
-        )));
-    }
-
     let bounds = slice_boundaries(plan, total_h)?;
+    for &(y0, y1) in &bounds {
+        if y1 - y0 > cap {
+            return Err(RenderError::Plan(format!(
+                "slice height {} exceeds {}px {} cap",
+                y1 - y0,
+                cap,
+                plan.format.ext()
+            )));
+        }
+    }
+
+    let want_strip = matches!(plan.output_mode, OutputMode::Strip | OutputMode::Both);
+    let safe_strip = strip_bytes <= MAX_STRIP_BYTES && total_h <= cap;
+    let mut warnings: Vec<String> = Vec::new();
+    if want_strip && !safe_strip {
+        if bounds.is_empty() {
+            return Err(RenderError::Plan(
+                "strip terlalu besar / melebihi batas format; pilih mode potongan".into(),
+            ));
+        }
+        warnings.push(
+            "Strip utuh dilewati (terlalu besar); hanya potongan yang dibuat.".to_string(),
+        );
+    }
+
     let mut out = RenderOutput {
         files: Vec::new(),
         strip_height: total_h,
         n_slices: bounds.len(),
+        warnings,
     };
 
-    if matches!(plan.output_mode, OutputMode::Strip | OutputMode::Both) {
+    // Only assemble the full strip when it is affordable and requested.
+    if want_strip && safe_strip {
+        let strip = build_strip(plan, &heights, strip_width, total_h, gap, cancel, progress)?;
         let path = out_dir.join(format!("{}_000.{}", plan.prefix, plan.format.ext()));
         write_image(&strip, &path, plan)?;
         out.files.push(path);
-        progress(0.85);
+        drop(strip);
+        progress(0.8);
     }
 
+    // Every slice is built independently; the full strip never exists in RAM.
     let total_slices = bounds.len().max(1);
     for (i, (y0, y1)) in bounds.into_iter().enumerate() {
         if cancel.load(Ordering::Relaxed) {
             return Err(RenderError::Cancelled);
         }
-        let slice: RgbaImage = imageops::crop_imm(&strip, 0, y0, strip_width, y1 - y0).to_image();
+        let slice = render_slice(plan, &heights, strip_width, gap, y0, y1, cancel)?;
         let path = out_dir.join(format!(
             "{}_{:03}.{}",
             plan.prefix,
@@ -165,11 +162,117 @@ pub fn render_with(
         ));
         write_image(&slice, &path, plan)?;
         out.files.push(path);
-        progress(0.85 + 0.15 * ((i + 1) as f32 / total_slices as f32));
+        progress(0.8 + 0.2 * ((i + 1) as f32 / total_slices as f32));
     }
 
     progress(1.0);
     Ok(out)
+}
+
+/// Build the full strip only for small jobs.
+fn build_strip(
+    plan: &Plan,
+    heights: &[u32],
+    strip_width: u32,
+    total_h: u32,
+    gap: u32,
+    cancel: &AtomicBool,
+    progress: &dyn Fn(f32),
+) -> Result<RgbaImage, RenderError> {
+    let bg = parse_color(&plan.background);
+    let mut strip = RgbaImage::new(strip_width, total_h);
+    for p in strip.pixels_mut() {
+        *p = bg;
+    }
+    let mut y = 0u32;
+    for (i, input) in plan.inputs.iter().enumerate() {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(RenderError::Cancelled);
+        }
+        progress(0.08 + 0.7 * (i as f32 / plan.inputs.len() as f32));
+        let page = load_page(&input.path)?;
+        copy_page(&mut strip, &page, strip_width, y, cancel)?;
+        y = y.saturating_add(heights[i]).saturating_add(gap);
+    }
+    Ok(strip)
+}
+
+/// Build one slice canvas by copying only the overlapping page rows.
+fn render_slice(
+    plan: &Plan,
+    heights: &[u32],
+    strip_width: u32,
+    gap: u32,
+    y0: u32,
+    y1: u32,
+    cancel: &AtomicBool,
+) -> Result<RgbaImage, RenderError> {
+    let bg = parse_color(&plan.background);
+    let mut slice = RgbaImage::new(strip_width, y1 - y0);
+    for p in slice.pixels_mut() {
+        *p = bg;
+    }
+    let mut page_top = 0u32;
+    for (input, height) in plan.inputs.iter().zip(heights.iter()) {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(RenderError::Cancelled);
+        }
+        let page_bottom = page_top.saturating_add(*height);
+        if page_bottom > y0 && page_top < y1 {
+            let page = load_page(&input.path)?;
+            let from = y0.saturating_sub(page_top);
+            let to = y1.min(page_bottom) - page_top;
+            copy_page_rows(&mut slice, &page, strip_width, page_top, y0, from, to)?;
+        }
+        page_top = page_bottom.saturating_add(gap);
+    }
+    Ok(slice)
+}
+
+/// Copy all rows of one page into a canvas at destination y.
+fn copy_page(
+    canvas: &mut RgbaImage,
+    page: &RgbaImage,
+    canvas_width: u32,
+    dest_y: u32,
+    cancel: &AtomicBool,
+) -> Result<(), RenderError> {
+    copy_page_rows(
+        canvas,
+        page,
+        canvas_width,
+        dest_y,
+        dest_y,
+        0,
+        page.height(),
+        cancel,
+    )
+}
+
+/// Copy page rows `[from, to)` into a canvas whose origin is `canvas_y0`.
+fn copy_page_rows(
+    canvas: &mut RgbaImage,
+    page: &RgbaImage,
+    canvas_width: u32,
+    page_top: u32,
+    canvas_y0: u32,
+    from: u32,
+    to: u32,
+    cancel: &AtomicBool,
+) -> Result<(), RenderError> {
+    let page_w = page.width() as usize;
+    let x0 = ((canvas_width - page.width()) / 2) as usize;
+    for sy in from..to {
+        if sy % 64 == 0 && cancel.load(Ordering::Relaxed) {
+            return Err(RenderError::Cancelled);
+        }
+        let src = &page.as_raw()[sy as usize * page_w * 4..(sy as usize + 1) * page_w * 4];
+        let dy = (page_top + sy - canvas_y0) as usize;
+        let byte_start = (dy * canvas_width as usize + x0) * 4;
+        let dst = &mut canvas.as_mut()[byte_start..byte_start + page_w * 4];
+        dst.copy_from_slice(src);
+    }
+    Ok(())
 }
 
 /// Minimal view that drops alpha on the fly so JPEG encoding needs no
@@ -332,9 +435,9 @@ mod tests {
         let out = render(&plan, &d.join("out")).unwrap();
         let strip = image::open(&out.files[0]).unwrap().to_rgba8();
         assert_eq!(strip.dimensions(), (200, 320));
-        assert_eq!(strip.get_pixel(0, 0).0, [0, 0, 0, 255]); // background margin
-        assert_eq!(strip.get_pixel(50, 0).0, [0, 0, 255, 255]); // centered 100px page
-        assert_eq!(strip.get_pixel(100, 200).0, [255, 0, 0, 255]); // full-width page
+        assert_eq!(strip.get_pixel(0, 0).0, [0, 0, 0, 255]);
+        assert_eq!(strip.get_pixel(50, 0).0, [0, 0, 255, 255]);
+        assert_eq!(strip.get_pixel(100, 200).0, [255, 0, 0, 255]);
     }
 
     #[test]

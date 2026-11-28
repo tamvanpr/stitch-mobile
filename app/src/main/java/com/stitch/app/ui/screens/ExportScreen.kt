@@ -115,7 +115,14 @@ fun ExportScreen(nav: NavHostController) {
                         Session.resultFiles.value = (0 until arr.length()).map { arr.optString(it) }
                         Session.stripPath.value = Session.resultFiles.value
                             .firstOrNull { File(it).name.contains("_000.") } ?: ""
-                        Session.message.value = "Selesai: ${Session.resultFiles.value.size} file"
+                        val warnings = JSONObject(result.result ?: "{}")
+                            .optJSONArray("warnings") ?: JSONArray()
+                        val note = (0 until warnings.length()).joinToString(" ") {
+                            warnings.optString(it)
+                        }
+                        Session.message.value =
+                            "Selesai: ${Session.resultFiles.value.size} file" +
+                                if (note.isNotBlank()) " | $note" else ""
                     } else {
                         Session.message.value = "Gagal: ${result.error ?: result.state}"
                     }
