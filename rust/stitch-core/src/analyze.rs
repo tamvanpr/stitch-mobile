@@ -213,6 +213,33 @@ pub fn analyze(
     })
 }
 
+/// Analyze an image file directly: downsample to 512-wide grayscale and run
+/// [`analyze`]. Used by the JNI `analyze` job (M3).
+pub fn analyze_strip(
+    path: &str,
+    max_h: usize,
+    sensitivity: Sensitivity,
+) -> Result<AnalyzeResult, String> {
+    let img = image::open(path).map_err(|e| format!("open strip: {e}"))?;
+    let (w0, h0) = (img.width(), img.height());
+    if w0 == 0 || h0 == 0 {
+        return Err("empty strip".into());
+    }
+    let (aw, ah) = if w0 > 512 {
+        (
+            512usize,
+            ((h0 as f64 * 512.0 / w0 as f64).round() as usize).max(1),
+        )
+    } else {
+        (w0 as usize, h0 as usize)
+    };
+    let small = img
+        .resize_exact(aw as u32, ah as u32, image::imageops::FilterType::Triangle)
+        .to_luma8();
+    analyze(small.as_raw(), aw, ah, h0 as usize, max_h, sensitivity)
+        .map_err(|e| e.to_string())
+}
+
 /// Population standard deviation of a luminance row.
 fn row_stddev(row: &[u8]) -> f32 {
     if row.is_empty() {
@@ -402,5 +429,25 @@ mod tests {
         let a = Rng64::new(0xC0FFEE).next_u64();
         let b = Rng64::new(0xC0FFEE).next_u64();
         assert_eq!(a, b);
+    }
+
+    #[test]
+    fn analyze_strip_reads_a_file() {
+        use image::{DynamicImage, GrayImage, Luma};
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path().join("strip.png");
+        let mut img = GrayImage::new(64, 3000);
+        for y in 0..3000u32 {
+            let v = if y % 1000 < 40 { 255 } else { 80 };
+            for x in 0..64u32 {
+                img[(x, y)] = Luma([v]);
+            }
+        }
+        DynamicImage::ImageLuma8(img).save(&path).unwrap();
+        let res = analyze_strip(path.to_str().unwrap(), 1000, Sensitivity::Low).unwrap();
+        assert_eq!(res.cuts.len(), 2);
+        for c in &res.cuts {
+            assert!(!c.risk_high, "expected gutter cuts: {c:?}");
+        }
     }
 }

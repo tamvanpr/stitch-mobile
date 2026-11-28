@@ -80,6 +80,13 @@ pub struct Plan {
     /// 1–100 for JPEG/WebP; ignored for PNG (FR-10).
     #[serde(default = "default_quality")]
     pub quality: u8,
+    /// Maximum height of one slice in px (default preset: 10.000).
+    #[serde(default = "default_max_slice_h")]
+    pub max_slice_h: u32,
+    /// Manual cut positions in full-resolution strip coordinates (FR-09).
+    /// When empty, slices are placed evenly at `max_slice_h`.
+    #[serde(default)]
+    pub cuts: Vec<u32>,
     /// File name prefix for outputs (`prefix_001.ext`).
     #[serde(default)]
     pub prefix: String,
@@ -93,6 +100,9 @@ fn default_bg() -> String {
 }
 fn default_quality() -> u8 {
     90
+}
+fn default_max_slice_h() -> u32 {
+    10_000
 }
 
 impl Plan {
@@ -112,6 +122,8 @@ impl Plan {
             output_mode: OutputMode::Both,
             format: OutputFormat::Jpeg,
             quality: default_quality(),
+            max_slice_h: default_max_slice_h(),
+            cuts: Vec::new(),
             prefix: "strip".to_string(),
         }
     }
@@ -122,7 +134,7 @@ impl Plan {
         let pad = 3usize.max(format!("{n_slices}").len());
         let mut out = Vec::new();
         if matches!(self.output_mode, OutputMode::Strip | OutputMode::Both) {
-            out.push(format!("{}_0.{ext}", self.prefix));
+            out.push(format!("{}_000.{ext}", self.prefix));
         }
         if matches!(self.output_mode, OutputMode::Slices | OutputMode::Both) {
             for i in 1..=n_slices {

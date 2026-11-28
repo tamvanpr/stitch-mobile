@@ -15,4 +15,5 @@ pub mod natsort;
 pub mod plan;
 pub mod probe;
 pub mod render;
+pub mod zipextract;
 pub mod zipguard;

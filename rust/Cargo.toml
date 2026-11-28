@@ -6,5 +6,6 @@ resolver = "2"
 opt-level = 3
 lto = true
 codegen-units = 1
-panic = "abort"
+# catch_unwind at the JNI boundary needs unwinding (PRD §5).
+panic = "unwind"
 strip = true
