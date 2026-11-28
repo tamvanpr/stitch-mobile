@@ -221,7 +221,16 @@ fn render_slice(
             let page = load_page(&input.path)?;
             let from = y0.saturating_sub(page_top);
             let to = y1.min(page_bottom) - page_top;
-            copy_page_rows(&mut slice, &page, strip_width, page_top, y0, from, to, cancel)?;
+            copy_page_rows(
+                &mut slice,
+                &page,
+                strip_width,
+                page_top,
+                y0,
+                from,
+                to,
+                cancel,
+            )?;
         }
         page_top = page_bottom.saturating_add(gap);
     }
