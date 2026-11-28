@@ -125,7 +125,11 @@ fn start_job(kind: &str, params: &str) -> u64 {
 }
 
 fn parse_sensitivity(cfg: &serde_json::Value) -> stitch_core::analyze::Sensitivity {
-    match cfg.get("sensitivity").and_then(|v| v.as_str()).unwrap_or("low") {
+    match cfg
+        .get("sensitivity")
+        .and_then(|v| v.as_str())
+        .unwrap_or("low")
+    {
         "medium" => stitch_core::analyze::Sensitivity::Medium,
         "high" => stitch_core::analyze::Sensitivity::High,
         _ => stitch_core::analyze::Sensitivity::Low,

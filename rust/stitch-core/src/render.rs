@@ -203,8 +203,8 @@ pub fn auto_cuts(plan: &Plan, sensitivity: Sensitivity) -> Result<Vec<u32>, Rend
         .iter()
         .map(|h| ((*h as f64 * scale).round() as u32).max(1))
         .collect();
-    let ah: usize = row_heights.iter().map(|h| *h as usize).sum::<usize>()
-        + gap_ds * (plan.inputs.len() - 1);
+    let ah: usize =
+        row_heights.iter().map(|h| *h as usize).sum::<usize>() + gap_ds * (plan.inputs.len() - 1);
     if ah == 0 {
         return Ok(Vec::new());
     }
