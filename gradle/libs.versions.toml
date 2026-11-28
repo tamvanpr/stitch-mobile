@@ -9,6 +9,8 @@ kotlinxCoroutines = "1.9.0"
 datastore = "1.1.1"
 documentfile = "1.0.1"
 coil = "3.0.0"
+reorderable = "3.1.0"
+coreSplashscreen = "1.0.1"
 
 [libraries]
 # AndroidX / Compose
@@ -20,6 +22,9 @@ compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview"
 compose-foundation = { module = "androidx.compose.foundation:foundation" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentfile" }
+material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }
+core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "coreSplashscreen" }
+reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
 
 # Navigation / Serialization / DataStore
 navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigationCompose" }

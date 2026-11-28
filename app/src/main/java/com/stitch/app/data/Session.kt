@@ -124,7 +124,7 @@ object Session {
             .lowercase()
             .replace(Regex("(\\d+)")) { m -> m.value.padStart(12, '0') }
 
-    /** Move one cut, respecting FR-09: each slice ≤ maxSliceH. */
+    /** Move one cut, respecting FR-09: each slice is at most maxSliceH. */
     fun adjustCut(index: Int, newY: Int): Boolean {
         val list = cuts.value.toMutableList()
         if (index !in list.indices || index in lockedCuts.value) return false

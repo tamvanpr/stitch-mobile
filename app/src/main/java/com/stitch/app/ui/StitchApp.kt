@@ -1,8 +1,19 @@
 package com.stitch.app.ui
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -15,7 +26,7 @@ import com.stitch.app.ui.screens.PreviewScreen
 import com.stitch.app.ui.screens.SettingsScreen
 import com.stitch.app.ui.theme.StitchTheme
 
-/** Root navigation host. */
+/** Root navigation with one global snackbar host. */
 @Composable
 fun StitchApp() {
     val dark = when (Session.settings.value.theme) {
@@ -25,16 +36,36 @@ fun StitchApp() {
     }
     StitchTheme(dark = dark) {
         val nav = rememberNavController()
-        NavHost(
-            navController = nav,
-            startDestination = "home",
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            composable("home") { HomeScreen(nav) }
-            composable("editor") { EditorScreen(nav) }
-            composable("export") { ExportScreen(nav) }
-            composable("preview") { PreviewScreen(nav) }
-            composable("settings") { SettingsScreen(nav) }
+        val snackbar = remember { SnackbarHostState() }
+        LaunchedEffect(Session.message.value) {
+            val message = Session.message.value
+            if (message.isNotBlank()) {
+                snackbar.showSnackbar(message)
+                Session.message.value = ""
+            }
+        }
+        Scaffold(
+            snackbarHost = { SnackbarHost(snackbar) },
+        ) { padding ->
+            NavHost(
+                navController = nav,
+                startDestination = "home",
+                modifier = Modifier.padding(padding).fillMaxSize(),
+                enterTransition = { enter() },
+                exitTransition = { exit() },
+                popEnterTransition = { enter() },
+                popExitTransition = { exit() },
+            ) {
+                composable("home") { HomeScreen(nav) }
+                composable("editor") { EditorScreen(nav) }
+                composable("export") { ExportScreen(nav) }
+                composable("preview") { PreviewScreen(nav) }
+                composable("settings") { SettingsScreen(nav) }
+            }
         }
     }
 }
+
+private fun enter(): EnterTransition = fadeIn(animationSpec = tween(200))
+
+private fun exit(): ExitTransition = fadeOut(animationSpec = tween(200))

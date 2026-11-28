@@ -5,34 +5,75 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
-
-/**
- * Material 3 theme, purple primary (#6750A4), dark default (PRD §9).
- */
-
-// Dark (default)
-val PurpleDark = Color(0xFFD0BCFF)
-val OnDarkSurface = Color(0xFFE6E0E9)
-val DarkSurface = Color(0xFF1D1B20)
-val DarkBackground = Color(0xFF141218)
-
-// Light
-val PurpleLight = Color(0xFF6750A4)
-val OnLightSurface = Color(0xFF1D1B20)
-val LightSurface = Color(0xFFF7F2FA)
 
 private val DarkScheme = darkColorScheme(
-    primary = PurpleDark,
-    surface = DarkSurface,
+    primary = DarkPrimary,
+    onPrimary = DarkOnPrimary,
+    primaryContainer = DarkPrimaryContainer,
+    onPrimaryContainer = DarkOnPrimaryContainer,
+    secondary = DarkSecondary,
+    onSecondary = DarkOnSecondary,
+    secondaryContainer = DarkSecondaryContainer,
+    onSecondaryContainer = DarkOnSecondaryContainer,
+    tertiary = DarkPrimary,
+    onTertiary = DarkOnPrimary,
+    tertiaryContainer = DarkPrimaryContainer,
+    onTertiaryContainer = DarkOnPrimaryContainer,
     background = DarkBackground,
-    onSurface = OnDarkSurface,
+    onBackground = DarkOnBackground,
+    surface = DarkSurface,
+    onSurface = DarkOnSurface,
+    surfaceVariant = DarkSurfaceVariant,
+    onSurfaceVariant = DarkOnSurfaceVariant,
+    surfaceContainer = DarkSurfaceContainer,
+    surfaceContainerLow = DarkSurfaceContainerLow,
+    surfaceContainerHigh = DarkSurfaceContainerHigh,
+    surfaceContainerHighest = DarkSurfaceContainerHighest,
+    outline = DarkOutline,
+    outlineVariant = DarkOutlineVariant,
+    error = DarkError,
+    onError = DarkOnError,
+    errorContainer = DarkErrorContainer,
+    onErrorContainer = DarkOnErrorContainer,
+    inverseSurface = DarkInverseSurface,
+    inverseOnSurface = DarkInverseOnSurface,
+    inversePrimary = DarkInversePrimary,
+    scrim = DarkScrim,
 )
 
 private val LightScheme = lightColorScheme(
-    primary = PurpleLight,
+    primary = LightPrimary,
+    onPrimary = LightOnPrimary,
+    primaryContainer = LightPrimaryContainer,
+    onPrimaryContainer = LightOnPrimaryContainer,
+    secondary = LightSecondary,
+    onSecondary = LightOnSecondary,
+    secondaryContainer = LightSecondaryContainer,
+    onSecondaryContainer = LightOnSecondaryContainer,
+    tertiary = LightPrimary,
+    onTertiary = LightOnPrimary,
+    tertiaryContainer = LightPrimaryContainer,
+    onTertiaryContainer = LightOnPrimaryContainer,
+    background = LightBackground,
+    onBackground = LightOnBackground,
     surface = LightSurface,
-    onSurface = OnLightSurface,
+    onSurface = LightOnSurface,
+    surfaceVariant = LightSurfaceVariant,
+    onSurfaceVariant = LightOnSurfaceVariant,
+    surfaceContainer = LightSurfaceContainer,
+    surfaceContainerLow = LightSurfaceContainerLow,
+    surfaceContainerHigh = LightSurfaceContainerHigh,
+    surfaceContainerHighest = LightSurfaceContainerHighest,
+    outline = LightOutline,
+    outlineVariant = LightOutlineVariant,
+    error = LightError,
+    onError = LightOnError,
+    errorContainer = LightErrorContainer,
+    onErrorContainer = LightOnErrorContainer,
+    inverseSurface = LightInverseSurface,
+    inverseOnSurface = LightInverseOnSurface,
+    inversePrimary = LightInversePrimary,
+    scrim = LightScrim,
 )
 
 @Composable
@@ -42,6 +83,7 @@ fun StitchTheme(
 ) {
     MaterialTheme(
         colorScheme = if (dark) DarkScheme else LightScheme,
+        typography = StitchTypography,
         content = content,
     )
 }

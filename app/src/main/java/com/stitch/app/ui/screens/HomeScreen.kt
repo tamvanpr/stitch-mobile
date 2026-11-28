@@ -6,12 +6,30 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -27,12 +45,13 @@ import androidx.navigation.NavHostController
 import com.stitch.app.core.NativeBridge
 import com.stitch.app.data.Session
 import com.stitch.app.data.StagingService
+import com.stitch.app.ui.theme.AppShape
 import com.stitch.app.ui.tr
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Home / Import screen (PRD §9.1): bulk, folder and ZIP import. */
+/** Home / Import with three import cards (PRD §9.1). */
 @Composable
 fun HomeScreen(nav: NavHostController) {
     val context = LocalContext.current
@@ -46,7 +65,8 @@ fun HomeScreen(nav: NavHostController) {
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         busy.value = true
         val report = staging.stageImages(uris)
-        Session.setInputs(report.staged.sortedBy { it.name.lowercase() }.map { it.absolutePath })
+        Session.setInputs(report.staged.map { it.absolutePath })
+        Session.naturalSort()
         Session.message.value = "Staged ${report.staged.size}, skipped ${report.skipped.size}"
         busy.value = false
     }
@@ -59,6 +79,7 @@ fun HomeScreen(nav: NavHostController) {
         busy.value = true
         val report = staging.stageFolder(uri, recursive = true)
         Session.setInputs(report.staged.map { it.absolutePath })
+        Session.naturalSort()
         Session.message.value = "Staged ${report.staged.size}, skipped ${report.skipped.size}"
         busy.value = false
     }
@@ -68,11 +89,11 @@ fun HomeScreen(nav: NavHostController) {
     ) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         val archive = staging.stageArchive(uri) ?: run {
-            Session.message.value = "Gagal menyalin arsip / failed to copy archive"
+            Session.message.value = "Gagal menyalin arsip"
             return@rememberLauncherForActivityResult
         }
         if (!NativeBridge.isLoaded()) {
-            Session.message.value = "Native engine tidak tersedia / engine unavailable"
+            Session.message.value = "Native engine tidak tersedia"
             return@rememberLauncherForActivityResult
         }
         busy.value = true
@@ -87,75 +108,142 @@ fun HomeScreen(nav: NavHostController) {
                     ?: JSONArray()
                 val paths = (0 until extracted.length()).map { extracted.optString(it) }
                 Session.setInputs(paths)
+                Session.naturalSort()
                 Session.message.value = "ZIP: ${paths.size} gambar"
             } else {
-                Session.message.value = "ZIP gagal / failed: ${status.error ?: status.state}"
+                Session.message.value = "ZIP gagal: ${status.error ?: status.state}"
             }
             busy.value = false
         }
     }
 
-    Scaffold { padding ->
+    Scaffold(
+        topBar = {
+            CenterAlignedTopAppBar(
+                title = { Text(tr("Stitch Mobile" to "Stitch Mobile")) },
+                actions = {
+                    IconButton(onClick = { nav.navigate("settings") }) {
+                        Icon(
+                            Icons.Filled.Settings,
+                            contentDescription = tr("Pengaturan" to "Settings"),
+                        )
+                    }
+                },
+            )
+        },
+    ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(horizontal = 16.dp)
+                .verticalScroll(rememberScrollState()),
         ) {
-            Text(text = tr("Stitch Mobile" to "Stitch Mobile"), style = MaterialTheme.typography.headlineLarge)
             Text(
                 text = tr(
-                    "Gabungkan gambar jadi strip vertikal, lalu potong di area aman." to
-                        "Stitch images into a vertical strip, then split at safe spots."
+                    "Gabungkan halaman jadi strip vertikal, lalu potong di area aman." to
+                        "Stitch pages into a vertical strip, then split at safe spots."
                 ),
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(24.dp))
+            AssistChip(
+                onClick = {},
+                enabled = false,
+                label = {
+                    Text(
+                        tr("Halaman ter-import" to "Imported pages") +
+                            ": ${Session.inputs.value.size}"
+                    )
+                },
+            )
 
-            Button(
-                modifier = Modifier.fillMaxSize().weight(1f),
-                enabled = !busy.value,
+            Spacer(Modifier.height(16.dp))
+            ImportCard(
+                title = tr("Pilih Gambar" to "Select Images"),
+                subtitle = tr("Beberapa gambar sekaligus" to "Pick multiple images at once"),
+                icon = Icons.Filled.PhotoLibrary,
                 onClick = { bulkLauncher.launch("image/*") },
-            ) {
-                Text(tr("Pilih Gambar (banyak)" to "Select Images (multiple)"))
-            }
-            Button(
-                modifier = Modifier.fillMaxSize().weight(1f),
                 enabled = !busy.value,
+            )
+            Spacer(Modifier.height(8.dp))
+            ImportCard(
+                title = tr("Folder" to "Folder"),
+                subtitle = tr("Ambil semua gambar dalam folder" to "Stage all images in a folder"),
+                icon = Icons.Filled.Folder,
                 onClick = { folderLauncher.launch(null) },
-            ) {
-                Text(tr("Folder (SAF)" to "Folder (SAF)"))
-            }
-            Button(
-                modifier = Modifier.fillMaxSize().weight(1f),
                 enabled = !busy.value,
+            )
+            Spacer(Modifier.height(8.dp))
+            ImportCard(
+                title = tr("ZIP / CBZ" to "ZIP / CBZ"),
+                subtitle = tr("Ekstrak arsip komik" to "Extract a comic archive"),
+                icon = Icons.Filled.Archive,
                 onClick = {
                     zipLauncher.launch(
                         arrayOf("application/zip", "application/x-cbz", "application/octet-stream")
                     )
                 },
-            ) {
-                Text(tr("ZIP / CBZ" to "ZIP / CBZ"))
-            }
-
-            Spacer(Modifier.height(16.dp))
-            if (busy.value) CircularProgressIndicator()
-            Text(text = Session.message.value, style = MaterialTheme.typography.bodySmall)
-            Text(
-                text = tr("Halaman ter-import" to "Imported pages") + ": ${Session.inputs.value.size}",
-                style = MaterialTheme.typography.titleMedium,
+                enabled = !busy.value,
             )
+
+            Spacer(Modifier.height(24.dp))
+            if (busy.value) CircularProgressIndicator()
             Button(
-                enabled = Session.inputs.value.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                enabled = Session.inputs.value.isNotEmpty() && !busy.value,
                 onClick = { nav.navigate("editor") },
             ) {
                 Text(tr("Lanjut ke Editor" to "Continue to Editor"))
             }
-            Button(onClick = { nav.navigate("settings") }) {
-                Text(tr("Pengaturan" to "Settings"))
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun ImportCard(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    enabled: Boolean,
+) {
+    Card(
+        onClick = onClick,
+        enabled = enabled,
+        shape = AppShape.Card,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 88.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(24.dp),
+            )
+            Spacer(Modifier.size(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = title, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
+            Icon(
+                Icons.Filled.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

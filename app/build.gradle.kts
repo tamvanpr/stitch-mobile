@@ -82,6 +82,9 @@ dependencies {
 
     implementation(libs.datastore.preferences)
     implementation(libs.documentfile)
+    implementation(libs.core.splashscreen)
+    implementation(libs.material.icons.extended)
+    implementation(libs.reorderable)
     implementation(libs.coil.compose)
 
     debugImplementation(libs.compose.ui.tooling)

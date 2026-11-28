@@ -1,84 +1,202 @@
 package com.stitch.app.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.SortByAlpha
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import coil3.compose.AsyncImage
 import com.stitch.app.data.Session
+import com.stitch.app.ui.theme.AppShape
 import com.stitch.app.ui.tr
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.draggableHandle
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.io.File
 
-/** Editor (FR-04): thumbnails, natural sort, reorder, remove, reverse. */
+/** Page editor: drag reorder, natural sort, reverse, remove (FR-04). */
 @Composable
 fun EditorScreen(nav: NavHostController) {
-    Scaffold { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
-        ) {
-            Text(tr("Editor Halaman" to "Page Editor"), style = MaterialTheme.typography.headlineMedium)
+    val listState = rememberLazyListState()
+    val reorderState = rememberReorderableLazyListState(listState) { from, to ->
+        Session.move(from.index, to.index)
+    }
+
+    Scaffold(
+        topBar = {
+            CenterAlignedTopAppBar(
+                title = { Text(tr("Editor Halaman" to "Page Editor")) },
+                navigationIcon = {
+                    IconButton(onClick = { nav.popBackStack() }) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = tr("Kembali" to "Back"),
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { Session.naturalSort() }) {
+                        Icon(
+                            Icons.Filled.SortByAlpha,
+                            contentDescription = tr("Sort alami" to "Natural sort"),
+                        )
+                    }
+                    IconButton(onClick = { Session.reverse() }) {
+                        Icon(
+                            Icons.Filled.SwapVert,
+                            contentDescription = tr("Balik urutan" to "Reverse order"),
+                        )
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Column(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
             Text(
-                tr("Urutan hasil = urutan di bawah ini" to "Output order = the order below"),
-                style = MaterialTheme.typography.bodyMedium,
+                text = tr("Urutan hasil mengikuti daftar ini" to "Output order follows this list"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(12.dp))
 
-            Row {
-                Button(onClick = { Session.naturalSort() }) {
-                    Text(tr("Sort alami" to "Natural sort"))
-                }
-                Button(onClick = { Session.reverse() }) {
-                    Text(tr("Balik urutan" to "Reverse"))
-                }
-            }
-
-            LazyColumn(modifier = Modifier.weight(1f)) {
-                itemsIndexed(Session.inputs.value, key = { _, path -> path }) { index, path ->
-                    Row(
-                        modifier = Modifier.padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("${index + 1}.", modifier = Modifier.padding(end = 8.dp))
-                        AsyncImage(
-                            model = File(path),
-                            contentDescription = null,
-                            modifier = Modifier.size(56.dp),
+            if (Session.inputs.value.isEmpty()) {
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            tr("Belum ada halaman" to "No pages yet"),
+                            style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
-                            text = File(path).name,
-                            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                            maxLines = 1,
+                            tr("Impor gambar dari layar utama." to "Import images from the home screen."),
+                            style = MaterialTheme.typography.bodySmall,
                         )
-                        Button(onClick = { Session.moveUp(index) }) { Text("↑") }
-                        Button(onClick = { Session.moveDown(index) }) { Text("↓") }
-                        Button(onClick = { Session.remove(index) }) { Text("✕") }
+                        Spacer(Modifier.height(16.dp))
+                        Button(onClick = { nav.popBackStack() }) {
+                            Text(tr("Kembali" to "Back"))
+                        }
+                    }
+                }
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    itemsIndexed(Session.inputs.value, key = { _, path -> path }) { index, path ->
+                        ReorderableItem(reorderState, key = path) {
+                            PageRow(index = index, path = path)
+                        }
                     }
                 }
             }
 
             Spacer(Modifier.height(12.dp))
             Button(
+                modifier = Modifier.fillMaxWidth().height(48.dp),
                 enabled = Session.inputs.value.isNotEmpty(),
                 onClick = { nav.navigate("export") },
             ) {
                 Text(tr("Lanjut Ekspor" to "Continue to Export"))
             }
-            Button(onClick = { nav.popBackStack() }) {
-                Text(tr("Kembali" to "Back"))
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun PageRow(index: Int, path: String) {
+    Card(
+        shape = AppShape.Card,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(
+                modifier = Modifier.draggableHandle(),
+                onClick = {},
+            ) {
+                Icon(
+                    Icons.Filled.DragHandle,
+                    contentDescription = tr("Geser urutan" to "Drag to reorder"),
+                )
+            }
+            Text(
+                text = "${index + 1}",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(end = 8.dp),
+            )
+            AsyncImage(
+                model = File(path),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(64.dp).clip(AppShape.Thumbnail),
+            )
+            Column(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                Text(
+                    text = File(path).name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "${maxOf(1L, File(path).length() / 1024)} KB",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            IconButton(onClick = { Session.moveUp(index) }) {
+                Icon(
+                    Icons.Filled.KeyboardArrowUp,
+                    contentDescription = tr("Naik" to "Move up"),
+                )
+            }
+            IconButton(onClick = { Session.moveDown(index) }) {
+                Icon(
+                    Icons.Filled.KeyboardArrowDown,
+                    contentDescription = tr("Turun" to "Move down"),
+                )
+            }
+            IconButton(onClick = { Session.remove(index) }) {
+                Icon(
+                    Icons.Filled.Delete,
+                    contentDescription = tr("Hapus" to "Remove"),
+                )
             }
         }
     }
