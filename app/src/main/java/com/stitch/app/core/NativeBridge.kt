@@ -75,7 +75,7 @@ object NativeBridge {
     /** Start a job; returns 0 when the kind is unknown or native is absent. */
     fun startJob(kind: JobKind, params: JSONObject): Long {
         if (!loaded) return 0
-        return safeCall { nativeStartJob(kind.wire, params.toString()) }?.toLongOrNull() ?: 0
+        return safeCall { nativeStartJob(kind.wire, params.toString()) } ?: 0
     }
 
     fun pollJob(id: Long): JobStatus {
