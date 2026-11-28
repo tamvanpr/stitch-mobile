@@ -97,12 +97,11 @@ jobs:
 
       - name: Verify built APK exists
         run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -f "$APK" || { echo "ERROR: $APK not found"; find app/build/outputs -type f 2>/dev/null; exit 1; }
           mkdir -p apk-out
-          find /home/runner -name '*.apk' -not -path '*/intermediates/*' -type f 2>/dev/null \
-            | while read f; do cp -v "$f" apk-out/; done
-          ls -lh apk-out/ 2>/dev/null || echo "NO APK FOUND ANYWHERE"
-          find app/build -maxdepth 3 -type d 2>/dev/null | head -30
-          echo "VERIFY_DONE"
+          cp -v "$APK" apk-out/
+          ls -lh apk-out/
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
