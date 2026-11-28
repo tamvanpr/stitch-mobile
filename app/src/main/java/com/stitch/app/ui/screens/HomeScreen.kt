@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,29 +25,28 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.stitch.app.core.NativeBridge
 import com.stitch.app.data.Session
 import com.stitch.app.data.StagingService
-import com.stitch.app.ui.theme.AppShape
+import com.stitch.app.ui.components.SectionLabel
+import com.stitch.app.ui.theme.Space
 import com.stitch.app.ui.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -54,8 +54,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Home / Import with three import cards (PRD §9.1). */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Home / Import. Editorial layout: serif title, plain import rows, one CTA. */
 @Composable
 fun HomeScreen(nav: NavHostController) {
     val context = LocalContext.current
@@ -142,8 +141,8 @@ fun HomeScreen(nav: NavHostController) {
 
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text(tr("Stitch Mobile" to "Stitch Mobile")) },
+            TopAppBar(
+                title = { Text(tr("Beranda" to "Home")) },
                 actions = {
                     IconButton(onClick = { nav.navigate("settings") }) {
                         Icon(
@@ -159,9 +158,14 @@ fun HomeScreen(nav: NavHostController) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = Space.lg)
                 .verticalScroll(rememberScrollState()),
         ) {
+            Text(
+                text = "Stitch",
+                style = MaterialTheme.typography.displayMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
             Text(
                 text = tr(
                     "Gabungkan halaman jadi strip vertikal, lalu potong di area aman." to
@@ -171,7 +175,7 @@ fun HomeScreen(nav: NavHostController) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(Space.xl))
             AssistChip(
                 onClick = {},
                 enabled = false,
@@ -183,24 +187,24 @@ fun HomeScreen(nav: NavHostController) {
                 },
             )
 
-            Spacer(Modifier.height(16.dp))
-            ImportCard(
+            Spacer(Modifier.height(Space.xl))
+            SectionLabel(tr("Impor" to "Import"))
+            Spacer(Modifier.height(Space.sm))
+            ImportRow(
                 title = tr("Pilih Gambar" to "Select Images"),
                 subtitle = tr("Beberapa gambar sekaligus" to "Pick multiple images at once"),
                 icon = Icons.Filled.PhotoLibrary,
                 onClick = { bulkLauncher.launch("image/*") },
                 enabled = !busy.value,
             )
-            Spacer(Modifier.height(8.dp))
-            ImportCard(
+            ImportRow(
                 title = tr("Folder" to "Folder"),
                 subtitle = tr("Ambil semua gambar dalam folder" to "Stage all images in a folder"),
                 icon = Icons.Filled.Folder,
                 onClick = { folderLauncher.launch(null) },
                 enabled = !busy.value,
             )
-            Spacer(Modifier.height(8.dp))
-            ImportCard(
+            ImportRow(
                 title = tr("ZIP / CBZ" to "ZIP / CBZ"),
                 subtitle = tr("Ekstrak arsip komik" to "Extract a comic archive"),
                 icon = Icons.Filled.Archive,
@@ -212,10 +216,10 @@ fun HomeScreen(nav: NavHostController) {
                 enabled = !busy.value,
             )
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(Space.xl))
             if (busy.value) {
                 CircularProgressIndicator()
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Space.sm))
                 Text(
                     tr("Menyiapkan gambar..." to "Preparing images..."),
                     style = MaterialTheme.typography.bodySmall,
@@ -228,30 +232,26 @@ fun HomeScreen(nav: NavHostController) {
             ) {
                 Text(tr("Lanjut ke Editor" to "Continue to Editor"))
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Space.xl))
         }
     }
 }
 
 @Composable
-private fun ImportCard(
+private fun ImportRow(
     title: String,
     subtitle: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     onClick: () -> Unit,
     enabled: Boolean,
 ) {
-    Card(
-        onClick = onClick,
-        enabled = enabled,
-        shape = AppShape.Card,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 88.dp),
-    ) {
+    Column {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 72.dp)
+                .clickable(enabled = enabled, onClick = onClick)
+                .padding(vertical = Space.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -260,7 +260,7 @@ private fun ImportCard(
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(24.dp),
             )
-            Spacer(Modifier.size(16.dp))
+            Spacer(Modifier.size(Space.lg))
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = title, style = MaterialTheme.typography.titleMedium)
                 Text(
@@ -275,6 +275,7 @@ private fun ImportCard(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 

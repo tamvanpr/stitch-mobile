@@ -20,7 +20,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,7 +43,9 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.stitch.app.data.CrashLogger
 import com.stitch.app.data.Session
+import com.stitch.app.ui.components.SectionLabel
 import com.stitch.app.ui.theme.AppShape
+import com.stitch.app.ui.theme.Space
 import com.stitch.app.ui.tr
 
 /** Settings: display, language, defaults, safe-cut and about (FR-13). */
@@ -56,7 +58,7 @@ fun SettingsScreen(nav: NavHostController) {
 
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
+            TopAppBar(
                 title = { Text(tr("Pengaturan" to "Settings")) },
                 navigationIcon = {
                     IconButton(onClick = { nav.popBackStack() }) {
@@ -76,6 +78,13 @@ fun SettingsScreen(nav: NavHostController) {
                 .padding(horizontal = 16.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
+            Text(
+                tr("Preferensi" to "Preferences"),
+                style = MaterialTheme.typography.displaySmall,
+            )
+            Spacer(Modifier.height(Space.sm))
+            SectionLabel(tr("Tampilan" to "Display"))
+            Spacer(Modifier.height(8.dp))
             SettingsCard(tr("Tampilan" to "Display")) {
                 Text(tr("Tema" to "Theme"), style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(8.dp))
@@ -86,6 +95,8 @@ fun SettingsScreen(nav: NavHostController) {
             }
 
             Spacer(Modifier.height(16.dp))
+            SectionLabel(tr("Bahasa" to "Language"))
+            Spacer(Modifier.height(8.dp))
             SettingsCard(tr("Bahasa" to "Language")) {
                 Segmented(
                     labels = listOf("id", "en"),
@@ -94,6 +105,8 @@ fun SettingsScreen(nav: NavHostController) {
             }
 
             Spacer(Modifier.height(16.dp))
+            SectionLabel(tr("Default output" to "Default output"))
+            Spacer(Modifier.height(8.dp))
             SettingsCard(tr("Default output" to "Default output")) {
                 Text(
                     tr("Maks tinggi potongan" to "Max slice height"),
@@ -130,6 +143,8 @@ fun SettingsScreen(nav: NavHostController) {
             }
 
             Spacer(Modifier.height(16.dp))
+            SectionLabel(tr("Safe-cut" to "Safe-cut"))
+            Spacer(Modifier.height(8.dp))
             SettingsCard(tr("Safe-cut" to "Safe-cut")) {
                 Text(
                     tr("Sensitivitas" to "Sensitivity"),
@@ -143,6 +158,8 @@ fun SettingsScreen(nav: NavHostController) {
             }
 
             Spacer(Modifier.height(16.dp))
+            SectionLabel(tr("Tentang" to "About"))
+            Spacer(Modifier.height(8.dp))
             SettingsCard(tr("Tentang" to "About")) {
                 ListItem(
                     headlineContent = { Text("Stitch Mobile 1.0.0") },
@@ -155,6 +172,8 @@ fun SettingsScreen(nav: NavHostController) {
 
             Session.lastCrash.value?.let { log ->
                 Spacer(Modifier.height(16.dp))
+                SectionLabel(tr("Error terakhir" to "Last error"))
+                Spacer(Modifier.height(8.dp))
                 SettingsCard(tr("Error terakhir" to "Last error")) {
                     SelectionContainer {
                         Text(

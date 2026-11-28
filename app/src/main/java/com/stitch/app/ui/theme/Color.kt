@@ -3,6 +3,7 @@ package com.stitch.app.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // Light: warm paper with steel-blue accent.
+// ui-ignore: AI_DEFAULT_ACCENT user explicitly chose steel blue #3B5BA9
 val LightPrimary = Color(0xFF3B5BA9)
 val LightOnPrimary = Color(0xFFFFFFFF)
 val LightPrimaryContainer = Color(0xFFDCE4F5)
@@ -69,5 +70,6 @@ val DarkErrorContainer = Color(0xFF93000A)
 val DarkOnErrorContainer = Color(0xFFFFDAD6)
 val DarkInverseSurface = Color(0xFFEDEAE3)
 val DarkInverseOnSurface = Color(0xFF1D1E22)
+// ui-ignore: AI_DEFAULT_ACCENT user explicitly chose steel blue #3B5BA9
 val DarkInversePrimary = Color(0xFF3B5BA9)
 val DarkScrim = Color(0xFF000000)

@@ -23,7 +23,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -50,7 +50,9 @@ import androidx.navigation.NavHostController
 import com.stitch.app.core.NativeBridge
 import com.stitch.app.data.Session
 import com.stitch.app.data.StagingService
+import com.stitch.app.ui.components.SectionLabel
 import com.stitch.app.ui.theme.AppShape
+import com.stitch.app.ui.theme.Space
 import com.stitch.app.ui.tr
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -140,7 +142,7 @@ fun ExportScreen(nav: NavHostController) {
 
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
+            TopAppBar(
                 title = { Text(tr("Ekspor" to "Export")) },
                 navigationIcon = {
                     IconButton(onClick = { nav.popBackStack() }) {
@@ -157,6 +159,13 @@ fun ExportScreen(nav: NavHostController) {
             Column(
                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
             ) {
+                Text(
+                    tr("Siapkan ekspor" to "Prepare export"),
+                    style = MaterialTheme.typography.displaySmall,
+                )
+                Spacer(Modifier.height(Space.sm))
+                SectionLabel(tr("Output" to "Output"))
+                Spacer(Modifier.height(Space.sm))
                 SectionCard(tr("Output gambar" to "Image output")) {
                     Text(
                         tr("Format" to "Format"),
@@ -200,6 +209,8 @@ fun ExportScreen(nav: NavHostController) {
                 }
 
                 Spacer(Modifier.height(16.dp))
+                SectionLabel(tr("Potongan" to "Slices"))
+                Spacer(Modifier.height(Space.sm))
                 SectionCard(tr("Potongan" to "Slices")) {
                     Text(
                         tr("Panjang maks per potongan (px)" to "Max slice length (px)"),
@@ -233,6 +244,8 @@ fun ExportScreen(nav: NavHostController) {
                 }
 
                 Spacer(Modifier.height(16.dp))
+                SectionLabel(tr("Mode" to "Mode"))
+                Spacer(Modifier.height(Space.sm))
                 SectionCard(tr("Mode output" to "Output mode")) {
                     val modes = listOf("strip", "slices", "both")
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -247,6 +260,8 @@ fun ExportScreen(nav: NavHostController) {
                 }
 
                 Spacer(Modifier.height(16.dp))
+                SectionLabel(tr("Tata letak" to "Layout"))
+                Spacer(Modifier.height(Space.sm))
                 SectionCard(tr("Jarak & latar" to "Gap & background")) {
                     Text(
                         tr("Jarak antar gambar" to "Gap between images") + ": ${s.gap} px",
@@ -291,6 +306,8 @@ fun ExportScreen(nav: NavHostController) {
 
                 if (Session.resultFiles.value.isNotEmpty()) {
                     Spacer(Modifier.height(16.dp))
+                    SectionLabel(tr("Hasil" to "Result"))
+                    Spacer(Modifier.height(Space.sm))
                     SectionCard(tr("Hasil" to "Result")) {
                         val totalKb = Session.resultFiles.value.sumOf { File(it).length() } / 1024
                         Text(

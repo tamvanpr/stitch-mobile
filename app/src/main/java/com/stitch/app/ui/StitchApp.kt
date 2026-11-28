@@ -24,7 +24,9 @@ import com.stitch.app.ui.screens.ExportScreen
 import com.stitch.app.ui.screens.HomeScreen
 import com.stitch.app.ui.screens.PreviewScreen
 import com.stitch.app.ui.screens.SettingsScreen
+import com.stitch.app.ui.theme.Motion
 import com.stitch.app.ui.theme.StitchTheme
+import com.stitch.app.ui.theme.motionMs
 
 /** Root navigation with one global snackbar host. */
 @Composable
@@ -37,6 +39,7 @@ fun StitchApp() {
     StitchTheme(dark = dark) {
         val nav = rememberNavController()
         val snackbar = remember { SnackbarHostState() }
+        val transitionMs = motionMs(Motion.Standard)
         LaunchedEffect(Session.message.value) {
             val message = Session.message.value
             if (message.isNotBlank()) {
@@ -51,10 +54,10 @@ fun StitchApp() {
                 navController = nav,
                 startDestination = "home",
                 modifier = Modifier.padding(padding).fillMaxSize(),
-                enterTransition = { enter() },
-                exitTransition = { exit() },
-                popEnterTransition = { enter() },
-                popExitTransition = { exit() },
+                enterTransition = { enter(transitionMs) },
+                exitTransition = { exit(transitionMs) },
+                popEnterTransition = { enter(transitionMs) },
+                popExitTransition = { exit(transitionMs) },
             ) {
                 composable("home") { HomeScreen(nav) }
                 composable("editor") { EditorScreen(nav) }
@@ -66,6 +69,6 @@ fun StitchApp() {
     }
 }
 
-private fun enter(): EnterTransition = fadeIn(animationSpec = tween(200))
+private fun enter(ms: Int): EnterTransition = fadeIn(animationSpec = tween(ms))
 
-private fun exit(): ExitTransition = fadeOut(animationSpec = tween(200))
+private fun exit(ms: Int): ExitTransition = fadeOut(animationSpec = tween(ms))

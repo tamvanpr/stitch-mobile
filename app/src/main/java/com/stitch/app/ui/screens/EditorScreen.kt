@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -23,34 +23,32 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import coil3.compose.AsyncImage
 import com.stitch.app.data.Session
+import com.stitch.app.ui.components.SectionLabel
 import com.stitch.app.ui.theme.AppShape
+import com.stitch.app.ui.theme.Space
 import com.stitch.app.ui.tr
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.io.File
 
-/** Page editor: drag reorder, natural sort, reverse, remove (FR-04). */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Page editor with drag reorder and plain, divided rows. */
 @Composable
 fun EditorScreen(nav: NavHostController) {
     val listState = rememberLazyListState()
@@ -60,7 +58,7 @@ fun EditorScreen(nav: NavHostController) {
 
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
+            TopAppBar(
                 title = { Text(tr("Editor Halaman" to "Page Editor")) },
                 navigationIcon = {
                     IconButton(onClick = { nav.popBackStack() }) {
@@ -87,13 +85,14 @@ fun EditorScreen(nav: NavHostController) {
             )
         },
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
+        Column(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = Space.lg)) {
             Text(
-                text = tr("Urutan hasil mengikuti daftar ini" to "Output order follows this list"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = tr("Halaman" to "Pages"),
+                style = MaterialTheme.typography.displaySmall,
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Space.sm))
+            SectionLabel(tr("Urutan" to "Order"))
+            Spacer(Modifier.height(Space.sm))
 
             if (Session.inputs.value.isEmpty()) {
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -106,7 +105,7 @@ fun EditorScreen(nav: NavHostController) {
                             tr("Impor gambar dari layar utama." to "Import images from the home screen."),
                             style = MaterialTheme.typography.bodySmall,
                         )
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(Space.lg))
                         Button(onClick = { nav.popBackStack() }) {
                             Text(tr("Kembali" to "Back"))
                         }
@@ -116,7 +115,7 @@ fun EditorScreen(nav: NavHostController) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(Space.xs),
                 ) {
                     itemsIndexed(Session.inputs.value, key = { _, path -> path }) { index, path ->
                         ReorderableItem(reorderState, key = path) { _ ->
@@ -126,7 +125,7 @@ fun EditorScreen(nav: NavHostController) {
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Space.md))
             Button(
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 enabled = Session.inputs.value.isNotEmpty(),
@@ -134,20 +133,16 @@ fun EditorScreen(nav: NavHostController) {
             ) {
                 Text(tr("Lanjut Ekspor" to "Continue to Export"))
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Space.lg))
         }
     }
 }
 
 @Composable
 private fun PageRow(index: Int, path: String, scope: ReorderableCollectionItemScope) {
-    Card(
-        shape = AppShape.Card,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp),
-    ) {
+    Column {
         Row(
-            modifier = Modifier.padding(8.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp).padding(vertical = Space.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(
@@ -163,15 +158,19 @@ private fun PageRow(index: Int, path: String, scope: ReorderableCollectionItemSc
                 text = "${index + 1}",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(end = 8.dp),
+                modifier = Modifier.width(Space.xl),
             )
             AsyncImage(
                 model = File(path),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(64.dp).clip(AppShape.Thumbnail),
+                modifier = Modifier
+                    .clip(AppShape.Thumbnail)
+                    .height(64.dp)
+                    .width(64.dp),
             )
-            Column(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
+            Spacer(Modifier.width(Space.sm))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = File(path).name,
                     style = MaterialTheme.typography.bodyMedium,
@@ -203,5 +202,6 @@ private fun PageRow(index: Int, path: String, scope: ReorderableCollectionItemSc
                 )
             }
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }

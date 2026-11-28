@@ -28,7 +28,7 @@ import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,7 +50,9 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.stitch.app.core.NativeBridge
 import com.stitch.app.data.Session
+import com.stitch.app.ui.components.SectionLabel
 import com.stitch.app.ui.theme.AppShape
+import com.stitch.app.ui.theme.Space
 import com.stitch.app.ui.tr
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -104,7 +106,7 @@ fun PreviewScreen(nav: NavHostController) {
 
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
+            TopAppBar(
                 title = { Text(tr("Preview & Potongan" to "Preview & Cuts")) },
                 navigationIcon = {
                     IconButton(onClick = { nav.popBackStack() }) {
@@ -123,6 +125,13 @@ fun PreviewScreen(nav: NavHostController) {
             val cutColors = risks.indices.map { i ->
                 if (risks[i]) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
             }
+            Text(
+                tr("Preview" to "Preview"),
+                style = MaterialTheme.typography.displaySmall,
+            )
+            Spacer(Modifier.height(Space.sm))
+            SectionLabel(tr("Potongan" to "Cuts"))
+            Spacer(Modifier.height(Space.sm))
             Text(
                 text = "${Session.cuts.value.size} " + tr("potongan" to "cuts") +
                     " | " + tr("maks" to "max") + " $maxH px",
