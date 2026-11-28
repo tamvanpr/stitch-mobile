@@ -1,34 +1,63 @@
 # Stitch Mobile
 
-Offline Android app for stitching comic pages into a single long vertical
-webtoon-style strip, and smart-splitting it back into safe upload-ready
-slices (no cuts through panels, text, or faces).
+Offline Android app for stitching comic pages into a long vertical webtoon
+strip, then splitting it at safe boundaries (never through panels, text or
+faces).
 
-- **Input**: ZIP/CBZ, folder (SAF), or bulk multi-image picker
-- **Output**: full strip and/or slices, JPEG/WebP/PNG, to folder or ZIP
-- **Engine**: Rust (stitching, safe-cut detection, encoding) via JNI
-- **UI**: Kotlin + Jetpack Compose, Material 3, dark default, ID/EN
+- **Input**: bulk images, SAF folder (recursive), ZIP/CBZ with zip-slip/zip-bomb guards
+- **Editor**: natural sort, reorder, remove, reverse
+- **Split**: automatic safe-cut analysis + interactive cut preview (drag, lock, add, remove)
+- **Output**: strip / slices / both, JPEG/WebP/PNG, quality control, to SAF folder or ZIP
+- **Engine**: Rust (`stitch-core` + `stitch-jni`) via JNI/NDK; control-plane JSON only
+- **UI**: Kotlin + Jetpack Compose, Material 3, dark default, ID/EN, persisted settings
+- **Offline**: no `INTERNET` permission; minSdk 26, targetSdk 36
 
 ## Architecture
 
-| Crate / Module | Purpose |
+| Crate / module | Purpose |
 |---|---|
-| `rust/stitch-core` | Pure engine: natural sort, zip guards, safe-cut, render. Host-testable. |
-| `rust/stitch-jni` | Thin JNI boundary (`libstitch_jni.so`), control-plane JSON. |
-| `app/` | Single-activity Compose app (import → editor → split preview → export). |
+| `rust/stitch-core` | Pure engine: natsort, ZIP guards, probe, plan, safe-cut analyze, render, zip extraction. Host-testable. |
+| `rust/stitch-jni` | JNI boundary: probe + async job registry (start/poll/cancel) with `catch_unwind`. |
+| `app/src/main/java/com/stitch/app/data` | SAF staging, settings/session state, foreground export service. |
+| `app/src/main/java/com/stitch/app/ui` | Compose screens: Home → Editor → Export → Preview, Settings. |
+
+## JNI contract
+
+```
+nativeProbe(inputsJson: String): String
+nativeStartJob(kind: "stitch"|"analyze"|"unzip", paramsJson: String): Long
+nativePollJob(id: Long): String  // {state, progress, result?, error?}
+nativeCancelJob(id: Long): Boolean
+```
+
+Pixels never cross JNI; all arguments/results are control-plane JSON.
 
 ## CI
 
-All builds & tests run on GitHub Actions (`ci.yml`); no local Android SDK is
-required.
+All builds and tests run on GitHub Actions — no local Android SDK or Rust
+toolchain is required.
 
 | Job | What it does |
 |---|---|
-| `rust-test` | `cargo test -p stitch-core` (synthetic fixtures). |
-| `build-apk` | NDK + cargo-ndk → `jniLibs`, then Gradle `testDebugUnitTest` + `assembleDebug`. |
+| `rust-test` | `cargo fmt --check`, `cargo test -p stitch-core --release`, `cargo build --release` (39 core tests). |
+| `build-apk` | SDK/NDK 28.2.13676358 → cargo-ndk arm64 + arm32 → `./gradlew :app:testDebugUnitTest :app:assembleDebug`. |
+| `release.yml` | Tag `v*` → signed release APK uploaded to GitHub Release. |
 
-Artifacts: `stitch-mobile-debug.apk` (direct download on the run page).
+Debug APK artifact: `stitch-mobile-debug` on each green CI run.
 
-## Milestones
+## Release prerequisites
 
-See `docs/PRD.md` §12. M0 = this commit (skeleton + CI green + JNI hello-world).
+`release.yml` requires four repository **Actions secrets**:
+
+- `KEYSTORE_BASE64` — base64 of the release `.jks`
+- `KEYSTORE_PASSWORD`
+- `KEY_ALIAS`
+- `KEY_PASSWORD`
+
+Without them the job fails early with an explicit message.
+
+## Defaults (per PRD)
+
+- Slice max height: **10,000 px**, no width limit
+- Safe-cut sensitivity: **Low** (stddev ≤ 3, edge ≤ 2)
+- Formats: JPEG / WebP / PNG; HEIC and BMP are out of v1 scope
