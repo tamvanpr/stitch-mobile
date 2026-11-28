@@ -12,7 +12,6 @@ import java.io.File
 data class Settings(
     val theme: String = "dark",
     val language: String = "id",
-    val width: Int = 800,
     val maxSliceH: Int = 10_000,
     val gap: Int = 0,
     val background: String = "#FFFFFF",
@@ -32,7 +31,6 @@ object SettingsStore {
         return Settings(
             theme = p.getString("theme", KEY.theme) ?: KEY.theme,
             language = p.getString("language", KEY.language) ?: KEY.language,
-            width = p.getInt("width", KEY.width),
             maxSliceH = p.getInt("maxSliceH", KEY.maxSliceH),
             gap = p.getInt("gap", KEY.gap),
             background = p.getString("background", KEY.background) ?: KEY.background,
@@ -48,7 +46,6 @@ object SettingsStore {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().apply {
             putString("theme", s.theme)
             putString("language", s.language)
-            putInt("width", s.width)
             putInt("maxSliceH", s.maxSliceH)
             putInt("gap", s.gap)
             putString("background", s.background)
@@ -155,7 +152,6 @@ object Session {
         }
         return JSONObject()
             .put("inputs", arr)
-            .put("width", s.width)
             .put("gap", s.gap)
             .put("background", s.background)
             .put("output_mode", s.outputMode)

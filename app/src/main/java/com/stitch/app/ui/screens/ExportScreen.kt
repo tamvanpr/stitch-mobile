@@ -100,15 +100,6 @@ fun ExportScreen(nav: NavHostController) {
             )
 
             Spacer(Modifier.height(12.dp))
-            Text(tr("Lebar output" to "Output width"))
-            Row {
-                listOf(720, 800, 940, 1080).forEach { w ->
-                    Button(
-                        modifier = Modifier.padding(end = 4.dp),
-                        onClick = { Session.updateSettings(context) { it.copy(width = w) } },
-                    ) { Text(if (s.width == w) "[$w]" else "$w") }
-                }
-            }
             Text(tr("Maks tinggi per potongan" to "Max height per slice"))
             Row {
                 listOf(1280, 4000, 8000, 10_000).forEach { h ->

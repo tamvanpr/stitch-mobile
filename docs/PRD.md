@@ -36,7 +36,7 @@ panel, teks, balon kata, atau wajah.
 | FR-02 | Import folder via `ACTION_OPEN_DOCUMENT_TREE` (opsi rekursif) | P0 | Semua gambar terbaca; permission persistable disimpan |
 | FR-03 | Import ZIP/CBZ: ekstraksi streaming ke cache, abaikan non-gambar & `__MACOSX` | P0 | Path `../` (zip-slip) ditolak; guard bomb: entri ≤2000, total ekstraksi ≤2 GB |
 | FR-04 | Natural sort (`img2` < `img10`), reorder drag-and-drop, hapus item, tombol balik urutan | P0 | Urutan hasil = urutan tampil; reorder stabil di list panjang |
-| FR-05 | Normalisasi lebar: preset 720/800/940/1080/custom; resize high-quality; rasio aspek dijaga; EXIF orientation dihormati | P0 | Semua output selebar target; gambar EXIF-rotated tampil benar |
+| FR-05 | Tanpa normalisasi lebar: lebar strip = lebar input terbesar, gambar lebih sempit di-center di atas latar; EXIF orientation dihormati | P0 | Tidak ada resize/scale; gambar EXIF-rotated tampil benar |
 | FR-06 | Gap antar-gambar 0–200 px + warna latar (putih/hitam/custom) | P1 | Gap muncul sesuai setting; default 0 |
 | FR-07 | Engine stitch Rust streaming (tidak menahan strip penuh di RAM), konversi ke sRGB | P0 | Strip 100 MP selesai dengan peak RAM native ≤300 MB |
 | FR-08 | Smart split: max tinggi per potongan + deteksi area potong aman (§7), flag potongan berisiko | P0 | Tidak ada potongan > maxH; cut jatuh di gutter bila ada; tanpa gutter → flag risiko |
@@ -69,13 +69,16 @@ panel, teks, balon kata, atau wajah.
    selalu menang.
 
 ## Preset Platform
-| Preset | Lebar | Maks tinggi/potongan | Catatan |
-|---|---|---|---|
-| Webtoon | 800 | 1280 | WEBTOON mengoptimalkan/memotong ke maks 800×1280 px |
-| Tapas | 940 | 4000 | 940 px, ≤2 MB/file & ≤20 MB/episode |
-| Long strip | 800 | 8000 | Situs baca umum |
-| **Default** | bebas | **10.000** | Diputuskan 27 Nov 2026 |
-| Tanpa split | bebas | — | Hanya strip utuh (tunduk cap format) |
+| Preset | Maks tinggi/potongan | Catatan |
+|---|---|---|
+| Webtoon | 1280 | Batas upload WEBTOON |
+| Tapas | 4000 | ≤2 MB/file & ≤20 MB/episode |
+| Long strip | 8000 | Situs baca umum |
+| **Default** | **10.000** | Diputuskan 27 Nov 2026 |
+| Custom | bebas | Input angka manual |
+| Tanpa split | — | Hanya strip utuh (tunduk cap format) |
+
+Lebar tidak pernah dinormalisasi; lebar strip mengikuti input terbesar.
 
 Cap dimensi: JPEG maks 65.535 px/sisi; WebP maks 16.383 px/sisi.
 

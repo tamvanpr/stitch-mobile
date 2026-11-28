@@ -63,8 +63,6 @@ pub struct Input {
 pub struct Plan {
     /// Inputs in display order.
     pub inputs: Vec<Input>,
-    /// Target output width in px (FR-05).
-    pub width: u32,
     /// Vertical gap between images in px, 0–200 (FR-06).
     #[serde(default = "default_gap")]
     pub gap: u32,
@@ -107,7 +105,8 @@ fn default_max_slice_h() -> u32 {
 
 impl Plan {
     /// New plan from a directory of image files, natural-sorted (FR-04).
-    pub fn new_from_files(paths: &[String], width: u32) -> Self {
+    /// Strip width is determined by the widest input at render time.
+    pub fn new_from_files(paths: &[String]) -> Self {
         let mut names: Vec<String> = paths.iter().map(|p| p.clone()).collect();
         natsort::natural_sort(&mut names);
         Self {
@@ -116,7 +115,6 @@ impl Plan {
                 .enumerate()
                 .map(|(i, p)| Input { path: p, order: i })
                 .collect(),
-            width,
             gap: default_gap(),
             background: default_bg(),
             output_mode: OutputMode::Both,
@@ -151,14 +149,11 @@ mod tests {
 
     #[test]
     fn plan_natural_sorts_inputs() {
-        let p = Plan::new_from_files(
-            &[
-                "c/img10.jpg".to_string(),
-                "c/img2.jpg".to_string(),
-                "c/img1.jpg".to_string(),
-            ],
-            800,
-        );
+        let p = Plan::new_from_files(&[
+            "c/img10.jpg".to_string(),
+            "c/img2.jpg".to_string(),
+            "c/img1.jpg".to_string(),
+        ]);
         assert_eq!(
             p.inputs.iter().map(|i| i.path.clone()).collect::<Vec<_>>(),
             vec!["c/img1.jpg", "c/img2.jpg", "c/img10.jpg"]
@@ -168,7 +163,7 @@ mod tests {
 
     #[test]
     fn output_names_zero_padded() {
-        let mut p = Plan::new_from_files(&[], 800);
+        let mut p = Plan::new_from_files(&[]);
         p.prefix = "ep1".into();
         p.format = OutputFormat::WebP;
         p.output_mode = OutputMode::Slices;
@@ -187,7 +182,7 @@ mod tests {
 
     #[test]
     fn plan_roundtrip_serialization() {
-        let mut p = Plan::new_from_files(&["a/1.jpg".to_string(), "a/2.jpg".to_string()], 940);
+        let mut p = Plan::new_from_files(&["a/1.jpg".to_string(), "a/2.jpg".to_string()]);
         p.gap = 12;
         p.background = "#FFFFFF".into();
         p.quality = 85;

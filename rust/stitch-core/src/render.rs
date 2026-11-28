@@ -1,13 +1,13 @@
-//! Streaming stitch + slice render (FR-07, FR-10).
+//! Stitch + slice render (FR-05/07/10).
 //!
-//! The public `render` entry point is stable; `render_with` adds cancel and
-//! progress hooks for the JNI job API. Host tests exercise the pixel-exact
-//! baseline path.
+//! No width normalization: the strip uses the widest input at natural size.
+//! Narrower pages are centered horizontally over the background color.
+//! EXIF orientation is applied before layout.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use image::{imageops, DynamicImage, RgbaImage};
+use image::{imageops, DynamicImage, ImageDecoder, ImageReader, RgbaImage};
 
 use crate::plan::{OutputFormat, OutputMode, Plan};
 
@@ -56,36 +56,29 @@ pub fn render_with(
     cancel: &AtomicBool,
     progress: &dyn Fn(f32),
 ) -> Result<RenderOutput, RenderError> {
-    if plan.width == 0 {
-        return Err(RenderError::Plan("width must be > 0".into()));
+    if plan.inputs.is_empty() {
+        return Err(RenderError::Plan("no inputs".into()));
     }
     std::fs::create_dir_all(out_dir)?;
     progress(0.02);
 
-    // Load & normalize inputs.
+    // Load inputs at natural size, honoring EXIF orientation.
     let mut pages: Vec<RgbaImage> = Vec::with_capacity(plan.inputs.len());
-    let n = plan.inputs.len().max(1);
+    let n = plan.inputs.len();
     for (i, input) in plan.inputs.iter().enumerate() {
         if cancel.load(Ordering::Relaxed) {
             return Err(RenderError::Cancelled);
         }
         progress(0.05 + 0.65 * (i as f32 / n as f32));
-        let img = image::open(input.path.as_str())?;
-        let mut rgba = img.to_rgba8();
-        if rgba.width() != plan.width {
-            let new_h = rgba.height().saturating_mul(plan.width) / rgba.width();
-            let new_h = if new_h == 0 { 1 } else { new_h };
-            rgba = imageops::resize(
-                &rgba,
-                plan.width,
-                new_h,
-                image::imageops::FilterType::Lanczos3,
-            );
-        }
-        pages.push(rgba);
+        pages.push(load_page(&input.path)?);
     }
 
-    // Build the full strip (M2 baseline; M3 will stream by segment).
+    // Strip width = widest oriented input; no scaling anywhere (FR-05).
+    let strip_width = pages.iter().map(|p| p.width()).max().unwrap_or(0);
+    if strip_width == 0 {
+        return Err(RenderError::Plan("zero-width input".into()));
+    }
+
     let bg = parse_color(&plan.background);
     let gap = plan.gap;
     let total_h: u32 = pages
@@ -93,7 +86,7 @@ pub fn render_with(
         .map(|p| p.height())
         .sum::<u32>()
         .saturating_add(gap.saturating_mul((pages.len().saturating_sub(1)) as u32));
-    let mut strip = RgbaImage::new(plan.width, total_h);
+    let mut strip = RgbaImage::new(strip_width, total_h);
     for p in strip.pixels_mut() {
         *p = bg;
     }
@@ -103,12 +96,12 @@ pub fn render_with(
         if cancel.load(Ordering::Relaxed) {
             return Err(RenderError::Cancelled);
         }
-        let page_w = page.width();
-        for py in 0..page.height() {
-            let src =
-                &page.as_raw()[py as usize * page_w as usize..(py + 1) as usize * page_w as usize];
-            let dst = &mut strip.as_mut()[(y + py) as usize * plan.width as usize
-                ..((y + py + 1) as usize) * plan.width as usize];
+        let page_w = page.width() as usize;
+        let x0 = ((strip_width - page.width()) / 2) as usize;
+        for py in 0..page.height() as usize {
+            let src = &page.as_raw()[py * page_w..(py + 1) * page_w];
+            let row = (y as usize + py) * strip_width as usize + x0;
+            let dst = &mut strip.as_mut()[row..row + page_w];
             dst.copy_from_slice(src);
         }
         y = y.saturating_add(page.height()).saturating_add(gap);
@@ -117,10 +110,10 @@ pub fn render_with(
 
     // Format caps (PRD §8).
     let cap = plan.format.max_dim();
-    if plan.width > cap || total_h > cap {
+    if strip_width > cap || total_h > cap {
         return Err(RenderError::Plan(format!(
             "{}×{} exceeds {}px {} cap",
-            plan.width,
+            strip_width,
             total_h,
             cap,
             plan.format.ext()
@@ -146,7 +139,8 @@ pub fn render_with(
         if cancel.load(Ordering::Relaxed) {
             return Err(RenderError::Cancelled);
         }
-        let slice: RgbaImage = imageops::crop_imm(&strip, 0, y0, plan.width, y1 - y0).to_image();
+        let slice: RgbaImage =
+            imageops::crop_imm(&strip, 0, y0, strip_width, y1 - y0).to_image();
         let path = out_dir.join(format!(
             "{}_{:03}.{}",
             plan.prefix,
@@ -160,6 +154,18 @@ pub fn render_with(
 
     progress(1.0);
     Ok(out)
+}
+
+/// Decode one input and apply its EXIF orientation.
+fn load_page(path: &str) -> Result<RgbaImage, RenderError> {
+    let reader = ImageReader::open(path)?;
+    let mut decoder = reader.into_decoder()?;
+    let orientation = decoder.orientation().ok();
+    let mut img = DynamicImage::from_decoder(decoder)?;
+    if let Some(o) = orientation {
+        img.apply_orientation(o);
+    }
+    Ok(img.into_rgba8())
 }
 
 /// Slice boundaries `[y0, y1)`; empty when slices are not requested.
@@ -242,60 +248,59 @@ mod tests {
         let a = write_png(d, "a.png", 200, 300, Rgba([255, 0, 0, 255]));
         let b = write_png(d, "b.png", 200, 300, Rgba([0, 255, 0, 255]));
 
-        let mut plan = Plan::new_from_files(
-            &[a.to_string_lossy().into(), b.to_string_lossy().into()],
-            400,
-        );
+        let mut plan = Plan::new_from_files(&[
+            a.to_string_lossy().into_owned(),
+            b.to_string_lossy().into_owned(),
+        ]);
         plan.output_mode = OutputMode::Both;
         plan.format = OutputFormat::Png;
         plan.gap = 10;
         plan.background = "#000000".into();
 
         let out_dir = d.join("out");
-        // The test's PNGs are 200×300; normalizing to 400-wide upscales
-        // to 400×600, so the strip is 600 + 10 + 600 = 1210 px tall.
+        // No resize: 300 + 10 + 300 = 610 px tall, 200 px wide.
         let out = render(&plan, &out_dir).unwrap();
-        assert_eq!(
-            out.strip_height, 1210,
-            "600 + 10 + 600 (upscaled from 200×300)"
-        );
+        assert_eq!(out.strip_height, 610);
         assert!(out.files.len() >= 1, "at least the strip");
 
-        // Decode the strip and check its dimensions.
         let strip = image::open(out.files[0].as_path()).unwrap();
-        assert_eq!(strip.width(), 400);
-        assert_eq!(strip.height(), 1210, "strip height must match strip_height");
+        assert_eq!(strip.width(), 200);
+        assert_eq!(strip.height(), 610);
     }
 
     #[test]
-    fn render_slice_width_normalized() {
+    fn widest_input_sets_strip_width_and_narrow_pages_are_centered() {
         let dir = TempDir::new().unwrap();
         let d = dir.path();
-        let a = write_png(d, "a.png", 100, 200, Rgba([0, 0, 255, 255]));
+        let narrow = write_png(d, "narrow.png", 100, 200, Rgba([0, 0, 255, 255]));
+        let wide = write_png(d, "wide.png", 200, 120, Rgba([255, 0, 0, 255]));
 
-        let mut plan = Plan::new_from_files(&[a.to_string_lossy().into()], 200);
-        plan.output_mode = OutputMode::Both;
+        let mut plan = Plan::new_from_files(&[
+            narrow.to_string_lossy().into_owned(),
+            wide.to_string_lossy().into_owned(),
+        ]);
+        plan.output_mode = OutputMode::Strip;
         plan.format = OutputFormat::Png;
-
-        let out_dir = d.join("out");
-        let out = render(&plan, &out_dir).unwrap();
-        let strip = image::open(out.files[0].as_path()).unwrap();
-        assert_eq!(strip.width(), 200, "width normalized to plan.width");
+        plan.background = "#000000".into();
+        let out = render(&plan, &d.join("out")).unwrap();
+        let strip = image::open(&out.files[0]).unwrap().to_rgba8();
+        assert_eq!(strip.dimensions(), (200, 320));
+        assert_eq!(strip.get_pixel(0, 0).0, [0, 0, 0, 255]); // background margin
+        assert_eq!(strip.get_pixel(50, 0).0, [0, 0, 255, 255]); // centered 100px page
+        assert_eq!(strip.get_pixel(100, 200).0, [255, 0, 0, 255]); // full-width page
     }
 
     #[test]
     fn render_missing_input_errors() {
         let dir = TempDir::new().unwrap();
-        let plan = Plan::new_from_files(&["/nonexistent/x.png".into()], 100);
-        let r = render(&plan, dir.path());
-        assert!(r.is_err());
+        let plan = Plan::new_from_files(&["/nonexistent/x.png".into()]);
+        assert!(render(&plan, dir.path()).is_err());
     }
 
     #[test]
     fn quality_affects_size_jpeg() {
         let dir = TempDir::new().unwrap();
         let d = dir.path();
-        // A larger noisy image makes quality visibly matter.
         let (W, H) = (512, 512);
         let mut noisy = RgbaImage::new(W, H);
         let mut rng = Rng64::new(42);
@@ -311,7 +316,7 @@ mod tests {
         let out_dir = d.join("out");
         std::fs::create_dir_all(&out_dir).unwrap();
 
-        let mut plan = Plan::new_from_files(&[p.to_string_lossy().into()], 512);
+        let mut plan = Plan::new_from_files(&[p.to_string_lossy().into_owned()]);
         plan.output_mode = OutputMode::Strip;
         plan.format = OutputFormat::Jpeg;
         plan.quality = 10;
@@ -320,10 +325,8 @@ mod tests {
 
         let mut plan2 = plan.clone();
         plan2.quality = 95;
-        let out_dir2 = d.join("out2");
-        let high = render(&plan2, &out_dir2).unwrap();
+        let high = render(&plan2, &d.join("out2")).unwrap();
         let high_size = std::fs::metadata(&high.files[0]).unwrap().len();
-
         assert!(
             high_size > low_size,
             "JPEG quality 95 ({high_size} B) must exceed quality 10 ({low_size} B)"
@@ -335,12 +338,12 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let d = dir.path();
         let a = write_png(d, "a.png", 100, 500, Rgba([10, 20, 30, 255]));
-        let mut plan = Plan::new_from_files(&[a.to_string_lossy().into()], 100);
+        let mut plan = Plan::new_from_files(&[a.to_string_lossy().into_owned()]);
         plan.output_mode = OutputMode::Slices;
         plan.format = OutputFormat::Png;
         plan.max_slice_h = 200;
         let out = render(&plan, &d.join("out")).unwrap();
-        assert_eq!(out.n_slices, 3, "500px / 200px → 3 slices");
+        assert_eq!(out.n_slices, 3, "500px / 200px = 3 slices");
         let names: Vec<String> = out
             .files
             .iter()
@@ -360,7 +363,7 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let d = dir.path();
         let a = write_png(d, "a.png", 100, 500, Rgba([10, 20, 30, 255]));
-        let mut plan = Plan::new_from_files(&[a.to_string_lossy().into()], 100);
+        let mut plan = Plan::new_from_files(&[a.to_string_lossy().into_owned()]);
         plan.output_mode = OutputMode::Slices;
         plan.format = OutputFormat::Png;
         plan.max_slice_h = 300;
@@ -377,7 +380,7 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let d = dir.path();
         let a = write_png(d, "a.png", 100, 500, Rgba([10, 20, 30, 255]));
-        let mut plan = Plan::new_from_files(&[a.to_string_lossy().into()], 100);
+        let mut plan = Plan::new_from_files(&[a.to_string_lossy().into_owned()]);
         plan.max_slice_h = 200;
         plan.cuts = vec![250];
         assert!(render(&plan, &d.join("out")).is_err());
@@ -388,7 +391,7 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let d = dir.path();
         let a = write_png(d, "a.png", 100, 100, Rgba([10, 20, 30, 255]));
-        let plan = Plan::new_from_files(&[a.to_string_lossy().into()], 100);
+        let plan = Plan::new_from_files(&[a.to_string_lossy().into_owned()]);
         let cancel = AtomicBool::new(true);
         assert!(matches!(
             render_cancellable(&plan, &d.join("out"), &cancel),

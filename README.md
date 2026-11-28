@@ -58,6 +58,6 @@ Without them the job fails early with an explicit message.
 
 ## Defaults (per PRD)
 
-- Slice max height: **10,000 px**, no width limit
+- Slice max height: **10,000 px** (presets 1280 / 4000 / 8000 / 10000 + custom); no width preset and no width normalization — strip width follows the widest input, narrower pages are centered over the background
 - Safe-cut sensitivity: **Low** (stddev ≤ 3, edge ≤ 2)
 - Formats: JPEG / WebP / PNG; HEIC and BMP are out of v1 scope
