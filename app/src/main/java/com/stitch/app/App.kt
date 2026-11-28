@@ -1,6 +1,7 @@
 package com.stitch.app
 
 import android.app.Application
+import com.stitch.app.data.Session
 
 /**
  * Application entry point.
@@ -14,6 +15,7 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Session.load(this)
         // Pre-create cache sub-dirs used by the Rust engine.
         val inputs = cacheDir.resolve("inputs")
         val out = cacheDir.resolve("out")

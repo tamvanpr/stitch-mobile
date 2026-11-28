@@ -40,9 +40,8 @@ fun StitchTheme(
     dark: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    // M0: dark default per PRD. M4 adds settings-driven theme (dark/light/system).
     MaterialTheme(
-        colorScheme = DarkScheme,
+        colorScheme = if (dark) DarkScheme else LightScheme,
         content = content,
     )
 }

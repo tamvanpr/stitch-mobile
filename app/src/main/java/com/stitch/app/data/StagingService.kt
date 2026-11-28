@@ -6,6 +6,8 @@ import android.util.Log
 import androidx.documentfile.provider.DocumentFile
 import java.io.File
 import java.io.FileOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /**
  * Stages SAF-selected images into the app's cache directory so the Rust
@@ -104,6 +106,61 @@ class StagingService(private val context: Context) {
     private fun isImage(name: String): Boolean {
         val ext = name.substringAfterLast('.', "").lowercase()
         return ext in setOf("jpg", "jpeg", "png", "webp", "bmp")
+    }
+
+    /** Copy a SAF-selected ZIP/CBZ into cache for the native `unzip` job. */
+    fun stageArchive(uri: Uri): String? {
+        return try {
+            val target = inputsDir.resolve("archive_${System.currentTimeMillis()}.zip")
+            val input = context.contentResolver.openInputStream(uri) ?: return null
+            input.use { src -> FileOutputStream(target).use { src.copyTo(it) } }
+            target.absolutePath
+        } catch (e: Exception) {
+            Log.e(TAG, "stageArchive: ${e.message}")
+            null
+        }
+    }
+
+    /** Copy finished output files into a SAF folder (FR-11). */
+    fun exportToFolder(treeUri: Uri, files: List<File>): Int {
+        val root = DocumentFile.fromTreeUri(context, treeUri) ?: return 0
+        var written = 0
+        for (file in files) {
+            try {
+                val doc = root.createFile("image/*", file.name) ?: continue
+                context.contentResolver.openOutputStream(doc.uri)?.use { out ->
+                    file.inputStream().use { it.copyTo(out) }
+                } ?: continue
+                written++
+            } catch (e: Exception) {
+                Log.e(TAG, "exportToFolder: ${e.message}")
+            }
+        }
+        return written
+    }
+
+    /** Write finished output files into one SAF document as a ZIP (FR-11). */
+    fun exportToZip(target: Uri, files: List<File>): Int {
+        return try {
+            val out = context.contentResolver.openOutputStream(target) ?: return 0
+            var written = 0
+            ZipOutputStream(out).use { zip ->
+                for (file in files) {
+                    zip.putNextEntry(ZipEntry(file.name))
+                    file.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                    written++
+                }
+            }
+            written
+        } catch (e: Exception) {
+            Log.e(TAG, "exportToZip: ${e.message}")
+            0
+        }
+    }
+
+    companion object {
+        private const val TAG = "StagingService"
     }
 
     /** Result of a staging operation. */
