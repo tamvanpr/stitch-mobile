@@ -490,7 +490,7 @@ mod tests {
             let gutter = y % 1000 >= 960;
             for x in 0..64u32 {
                 // Content has texture so it is not mistaken for a gutter.
-                let v = if gutter { 255 } else { 80 + (x % 7) * 2 };
+                let v: u8 = if gutter { 255 } else { (80 + (x % 7) * 2) as u8 };
                 img[(x, y)] = Luma([v]);
             }
         }
