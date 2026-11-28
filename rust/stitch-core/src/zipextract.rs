@@ -69,7 +69,7 @@ pub fn extract_images(archive: &str, out_dir: &str) -> Result<ExtractionReport, 
             })
             .collect();
         let dest = Path::new(out_dir).join(format!("z_{i:04}_{safe_base}"));
-        let mut src = zip
+        let src = zip
             .by_index(idx)
             .map_err(|e| format!("zip entry {idx}: {e}"))?;
         let declared = entry.uncompressed_size.unwrap_or(0);
@@ -108,11 +108,11 @@ mod tests {
     }
 
     fn png_bytes() -> Vec<u8> {
-        let mut buf = Vec::new();
+        let mut cursor = std::io::Cursor::new(Vec::new());
         DynamicImage::ImageRgba8(RgbaImage::from_pixel(4, 4, Rgba([1, 2, 3, 255])))
-            .write_to(&mut buf, image::ImageFormat::Png)
+            .write_to(&mut cursor, image::ImageFormat::Png)
             .unwrap();
-        buf
+        cursor.into_inner()
     }
 
     #[test]
