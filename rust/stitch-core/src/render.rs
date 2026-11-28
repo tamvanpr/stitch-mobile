@@ -387,7 +387,7 @@ fn parse_color(hex: &str) -> image::Rgba<u8> {
 mod tests {
     use super::*;
     use crate::fixtures::Rng64;
-    use crate::plan::{OutputMode, Plan};
+    use crate::plan::{Input, OutputMode, Plan};
     use image::{Rgba, RgbaImage};
     use tempfile::TempDir;
 
@@ -433,10 +433,18 @@ mod tests {
         let narrow = write_png(d, "narrow.png", 100, 200, Rgba([0, 0, 255, 255]));
         let wide = write_png(d, "wide.png", 200, 120, Rgba([255, 0, 0, 255]));
 
-        let mut plan = Plan::new_from_files(&[
-            narrow.to_string_lossy().into_owned(),
-            wide.to_string_lossy().into_owned(),
-        ]);
+        let mut plan = Plan::new_from_files(&[]);
+        // Explicit order: the narrow page must be first for centering checks.
+        plan.inputs = vec![
+            Input {
+                path: narrow.to_string_lossy().into_owned(),
+                order: 0,
+            },
+            Input {
+                path: wide.to_string_lossy().into_owned(),
+                order: 1,
+            },
+        ];
         plan.output_mode = OutputMode::Strip;
         plan.format = OutputFormat::Png;
         plan.background = "#000000".into();
