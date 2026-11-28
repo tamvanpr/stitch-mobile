@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import coil3.compose.AsyncImage
 import com.stitch.app.data.Session
@@ -49,6 +51,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.io.File
 
 /** Page editor with drag reorder and plain, divided rows. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditorScreen(nav: NavHostController) {
     val listState = rememberLazyListState()
