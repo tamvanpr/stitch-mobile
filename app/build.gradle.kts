@@ -81,6 +81,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
 
     implementation(libs.datastore.preferences)
+    implementation(libs.documentfile)
     implementation(libs.coil.compose)
 
     debugImplementation(libs.compose.ui.tooling)

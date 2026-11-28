@@ -2,33 +2,33 @@
 agp = "8.7.3"
 kotlin = "2.0.20"
 composeBom = "2025.01.00"
-coreKtx = "1.15.0"
-lifecycle = "2.8.7"
 activityCompose = "1.9.3"
 navigationCompose = "2.8.5"
 kotlinxSerialization = "1.7.3"
 kotlinxCoroutines = "1.9.0"
 datastore = "1.1.1"
+documentfile = "1.0.1"
 coil = "3.0.0"
 
 [libraries]
 # AndroidX / Compose
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
-compose-material3 = { group = "androidx.compose.material3:material3" }
-compose-ui = { group = "androidx.compose.ui:ui" }
-compose-ui-tooling = { group = "androidx.compose.ui:ui-tooling" }
-compose-ui-tooling-preview = { group = "androidx.compose.ui:ui-tooling-preview" }
-compose-foundation = { group = "androidx.compose.foundation:foundation" }
-activity-compose = { group = "androidx.activity:activity-compose", version.ref = "activityCompose" }
+compose-material3 = { module = "androidx.compose.material3:material3" }
+compose-ui = { module = "androidx.compose.ui:ui" }
+compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
+compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
+compose-foundation = { module = "androidx.compose.foundation:foundation" }
+activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
+documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentfile" }
 
 # Navigation / Serialization / DataStore
-navigation-compose = { group = "androidx.navigation:navigation-compose", version.ref = "navigationCompose" }
-kotlinx-serialization-json = { group = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
+navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigationCompose" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
-datastore-preferences = { group = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
+datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 
 # Coil (image loading / thumbnails)
-coil-compose = { group = "io.coil-kt:coil-compose", version.ref = "coil" }
+coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
