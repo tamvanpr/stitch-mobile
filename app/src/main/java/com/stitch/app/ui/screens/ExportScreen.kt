@@ -95,7 +95,9 @@ fun ExportScreen(nav: NavHostController) {
             val outDir = File(context.cacheDir, "out")
             outDir.deleteRecursively()
             outDir.mkdirs()
-            val params = Session.planJson().put("out_dir", outDir.absolutePath)
+            val params = JSONObject()
+                .put("plan", Session.planJson())
+                .put("out_dir", outDir.absolutePath)
             Session.resultFiles.value = emptyList()
             Session.stripPath.value = ""
             val id = NativeBridge.startJob(NativeBridge.JobKind.STITCH, params)
