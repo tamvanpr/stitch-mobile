@@ -80,6 +80,9 @@ jobs:
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > app/keystore-release.jks
           test -s app/keystore-release.jks || { echo "::error::Decoded keystore is empty"; exit 1; }
 
+      - name: Generate launcher icons from final logo
+        run: bash scripts/make-icons.sh
+
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Assemble signed release
@@ -96,5 +99,7 @@ jobs:
         with:
           tag_name: ${{ inputs.version }}
           name: ${{ inputs.version }}
-          files: app/build/outputs/apk/release/app-release.apk
+          files: |
+            app/build/outputs/apk/release/app-release.apk
+            artifacts/playstore-icon.png
           draft: false

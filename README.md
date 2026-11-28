@@ -43,13 +43,26 @@ toolchain is required.
 | `build-apk` | SDK/NDK 28.2.13676358 → cargo-ndk arm64 + arm32 → `./gradlew :app:testDebugUnitTest :app:assembleDebug`. |
 | `release.yml` | Manual only (`workflow_dispatch` with required `version` input) → signed release APK uploaded to GitHub Release. |
 
-Debug APK artifact: `stitch-mobile-debug` on each green CI run.
+Debug APK artifact: `stitch-mobile-debug` on each green CI run. The
+`stitch-mobile-icon` artifact carries the 512px Play Store icon.
 
 **Release policy (permanent):** agents are forbidden to create tags, push
 tags, or publish GitHub releases. Only the repository owner may start a
 release, manually from Actions with a `version` input. Daily builds produce
 the `stitch-mobile-debug` artifact via `ci.yml`; that build/test flow is not
 changed by release work.
+
+## App icon and splash
+
+The final scissors logo is committed at `assets/logo-src.png`. Every CI and
+release build runs `scripts/make-icons.sh` (ImageMagick) to regenerate adaptive
+foreground/monochrome layers, legacy launcher icons and the 512px Play Store
+icon. The adaptive background and splash background color follow the logo's
+dominant/edge color (logged in CI); the app UI palette stays teal.
+
+To change the logo, overwrite `assets/logo-src.*` with the new artwork (the
+script detects PNG/JPEG/WebP by magic bytes) and push. No generated icon files
+need to be committed.
 
 ## Release prerequisites
 

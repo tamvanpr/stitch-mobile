@@ -87,6 +87,9 @@ jobs:
           test -f app/src/main/jniLibs/armeabi-v7a/libstitch_jni.so
           echo "jniLibs OK"
 
+      - name: Generate launcher icons from final logo
+        run: bash scripts/make-icons.sh
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
@@ -108,4 +111,11 @@ jobs:
         with:
           name: stitch-mobile-debug
           path: apk-out/
+          if-no-files-found: error
+
+      - name: Upload Play Store icon
+        uses: actions/upload-artifact@v4
+        with:
+          name: stitch-mobile-icon
+          path: artifacts/playstore-icon.png
           if-no-files-found: error

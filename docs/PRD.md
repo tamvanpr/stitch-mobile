@@ -14,6 +14,11 @@ panel, teks, balon kata, atau wajah.
 - Stack: Kotlin + Jetpack Compose (UI), Rust (engine, JNI/NDK via cargo-ndk)
 - Repo: `stitch-mobile` (GitHub), build & test 100% via GitHub Actions
 
+## Keputusan implementasi (28 Nov 2026)
+- **Palet UI**: teal, skema M3 lengkap dark (default) + light; aksen sekunder amber, status merah/amber. Tidak ada ungu.
+- **Rilis**: hanya manual oleh pemilik repo lewat `workflow_dispatch` dengan input `version`. Agent dilarang membuat tag atau publish release.
+- **Logo final**: file gunting di `assets/logo-src.png`; ikon adaptive/legacy/splash dan playstore-icon di-generate di CI dari file tersebut, bukan placeholder.
+
 ## Goals v1
 - Import ZIP/CBZ, folder, bulk images; urutan natural-sort + reorder manual
 - Stitch vertikal dengan normalisasi lebar, gap, dan warna latar
