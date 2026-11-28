@@ -47,7 +47,7 @@ panel, teks, balon kata, atau wajah.
 | FR-08 | Smart split: max tinggi per potongan + deteksi area potong aman (§7), flag potongan berisiko | P0 | Tidak ada potongan > maxH; cut jatuh di gutter bila ada; tanpa gutter → flag risiko |
 | FR-09 | Koreksi manual: preview strip + garis cut bisa digeser, dikunci; cut berikutnya mengalir ulang | P0 | Drag cut tervalidasi (≤maxH dari cut sebelumnya); hasil render = preview |
 | FR-10 | Mode output: strip utuh / potongan / keduanya; format JPEG/WebP (quality 1–100, default 90) / PNG; nama `prefix_001.ext` (zero-pad) | P0 | Cap format dipatuhi (§8); quality benar-benar memengaruhi ukuran file |
-| FR-11 | Ekspor ke folder SAF atau ZIP; render ke temp lalu commit atomik; progress + cancel; foreground service untuk job panjang | P0 | Cancel tidak meninggalkan file parsial di folder tujuan; job selamat saat rotasi layar |
+| FR-11 | Ekspor ke folder SAF atau ZIP; render ke temp lalu commit atomik; progress + cancel. Foreground service tidak dipakai (menyebabkan `RemoteServiceException` di perangkat pengguna); job berjalan sebagai coroutine selama aplikasi terbuka. | P0 | Cancel tidak meninggalkan file parsial di folder tujuan; progres dan error terlihat |
 | FR-12 | Preview: thumbnail list + overview strip (downsample, render via `BitmapRegionDecoder`/tiling) | P0 | Preview strip 100 MP tidak OOM; zoom & scroll lancar |
 | FR-13 | Settings: tema (dark default/light/system), bahasa ID/EN, preset default, quality default; sesi terakhir dipulihkan | P1 | Setting persist (DataStore); reopen app memulihkan daftar + setting |
 | FR-14 | Batas ukuran file per potongan (opsional, mis. 2 MB): quality diturunkan bertahap sampai muat | P1 | Potongan ≤ batas; jika gagal di quality minimum → warning |

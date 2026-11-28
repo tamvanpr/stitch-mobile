@@ -18,7 +18,7 @@ faces).
 |---|---|
 | `rust/stitch-core` | Pure engine: natsort, ZIP guards, probe, plan, safe-cut analyze, render, zip extraction. Host-testable. |
 | `rust/stitch-jni` | JNI boundary: probe + async job registry (start/poll/cancel) with `catch_unwind`. |
-| `app/src/main/java/com/stitch/app/data` | SAF staging, settings/session state, foreground export service. |
+| `app/src/main/java/com/stitch/app/data` | SAF staging, settings/session state, crash logger. Export jobs run as coroutines with progress + cancel (no foreground service). |
 | `app/src/main/java/com/stitch/app/ui` | Compose screens: Home → Editor → Export → Preview, Settings. |
 
 ## JNI contract

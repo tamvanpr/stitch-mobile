@@ -48,7 +48,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.stitch.app.core.NativeBridge
-import com.stitch.app.data.ExportService
 import com.stitch.app.data.Session
 import com.stitch.app.data.StagingService
 import com.stitch.app.ui.theme.AppShape
@@ -105,7 +104,6 @@ fun ExportScreen(nav: NavHostController) {
                 return
             }
             Session.jobId.value = id
-            ExportService.start(context)
             scope.launch {
                 try {
                     val result = Session.awaitJob(id) { Session.jobStatus.value = it }
@@ -122,8 +120,6 @@ fun ExportScreen(nav: NavHostController) {
                 } catch (t: Throwable) {
                     Session.logError(context, "export", t)
                     Session.message.value = "Error: ${t.message ?: t::class.simpleName}"
-                } finally {
-                    ExportService.stop(context)
                 }
             }
         } catch (t: Throwable) {

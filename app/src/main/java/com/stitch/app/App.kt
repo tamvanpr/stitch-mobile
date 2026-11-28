@@ -9,7 +9,7 @@ import com.stitch.app.data.Session
  *
  * M0: minimal bootstrap. M2+ adds:
  *  - SAF tree-permission persistence (persistable URI permissions)
- *  - Foreground service for long export jobs (FR-11)
+ *  - Export jobs run as coroutines (no foreground service)
  *  - DataStore settings restore (FR-13)
  */
 class App : Application() {
