@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use image::metadata::Orientation;
-use image::{imageops, DynamicImage, ImageDecoder, ImageReader, RgbaImage};
+use image::{imageops, DynamicImage, GenericImageView, ImageDecoder, ImageReader, RgbaImage};
 
 use crate::plan::{OutputFormat, OutputMode, Plan};
 
@@ -172,6 +172,23 @@ pub fn render_with(
     Ok(out)
 }
 
+/// Minimal view that drops alpha on the fly so JPEG encoding needs no
+/// full-size RGB copy of the strip.
+struct RgbView<'a>(&'a RgbaImage);
+
+impl GenericImageView for RgbView<'_> {
+    type Pixel = image::Rgb<u8>;
+
+    fn dimensions(&self) -> (u32, u32) {
+        self.0.dimensions()
+    }
+
+    fn get_pixel(&self, x: u32, y: u32) -> Self::Pixel {
+        let p = self.0.get_pixel(x, y);
+        image::Rgb([p[0], p[1], p[2]])
+    }
+}
+
 /// Oriented dimensions from the header only (no full decode).
 fn oriented_dims(path: &str) -> Result<(u32, u32), RenderError> {
     let reader = ImageReader::open(path)?;
@@ -240,8 +257,9 @@ fn write_image(img: &RgbaImage, path: &Path, plan: &Plan) -> Result<(), RenderEr
         }
         OutputFormat::Jpeg => {
             let f = std::fs::File::create(path)?;
-            let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(f, plan.quality);
-            img.write_with_encoder(encoder)?;
+            let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(f, plan.quality);
+            // Stream RGB pixels from the RGBA strip without a full-size copy.
+            encoder.encode_image(&RgbView(img))?;
         }
     }
     Ok(())
