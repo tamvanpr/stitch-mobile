@@ -125,9 +125,8 @@ pub fn render_with(
                 "strip terlalu besar / melebihi batas format; pilih mode potongan".into(),
             ));
         }
-        warnings.push(
-            "Strip utuh dilewati (terlalu besar); hanya potongan yang dibuat.".to_string(),
-        );
+        warnings
+            .push("Strip utuh dilewati (terlalu besar); hanya potongan yang dibuat.".to_string());
     }
 
     let mut out = RenderOutput {
