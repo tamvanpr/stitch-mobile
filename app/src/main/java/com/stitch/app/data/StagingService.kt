@@ -35,13 +35,14 @@ class StagingService(private val context: Context) {
             try {
                 val name = resolveName(uri, staged.size)
                 val target = inputsDir.resolve(name)
-                context.contentResolver.openInputStream(uri).use { input ->
-                    if (input == null) {
-                        skipped += "${uri} (no stream)"
-                        continue
-                    }
+                val input = context.contentResolver.openInputStream(uri)
+                if (input == null) {
+                    skipped += "$uri (no stream)"
+                    continue
+                }
+                input.use { stream ->
                     FileOutputStream(target).use { output ->
-                        input.copyTo(output)
+                        stream.copyTo(output)
                     }
                 }
                 staged += target
