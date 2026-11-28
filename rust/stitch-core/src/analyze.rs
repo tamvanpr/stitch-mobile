@@ -487,8 +487,10 @@ mod tests {
         let path = dir.path().join("strip.png");
         let mut img = GrayImage::new(64, 3000);
         for y in 0..3000u32 {
-            let v = if y % 1000 >= 960 { 255 } else { 80 };
+            let gutter = y % 1000 >= 960;
             for x in 0..64u32 {
+                // Content has texture so it is not mistaken for a gutter.
+                let v = if gutter { 255 } else { 80 + (x % 7) * 2 };
                 img[(x, y)] = Luma([v]);
             }
         }
