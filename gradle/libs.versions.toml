@@ -11,6 +11,7 @@ documentfile = "1.0.1"
 coil = "3.0.0"
 reorderable = "3.1.0"
 coreSplashscreen = "1.0.1"
+junit = "4.13.2"
 
 [libraries]
 # AndroidX / Compose
@@ -25,6 +26,7 @@ documentfile = { module = "androidx.documentfile:documentfile", version.ref = "d
 material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }
 core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "coreSplashscreen" }
 reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
+junit = { module = "junit:junit", version.ref = "junit" }
 
 # Navigation / Serialization / DataStore
 navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigationCompose" }

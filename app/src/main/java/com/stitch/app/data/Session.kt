@@ -127,7 +127,7 @@ object Session {
         inputs.value = inputs.value.sortedWith(compareBy<String> { naturalKey(it) }.thenBy { it })
     }
 
-    private fun naturalKey(path: String): String =
+    internal fun naturalKey(path: String): String =
         File(path).nameWithoutExtension
             .lowercase()
             .replace(Regex("(\\d+)")) { m -> m.value.padStart(12, '0') }
