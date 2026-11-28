@@ -69,9 +69,10 @@ pub fn make_fixtures() -> (
     // 1) White gutter: 1000-px white content blocks separated by 50-px
     //    white gutters — a fully-white raster would be trivially "quiet";
     //    so content is a soft gray gradient, gutter stays pure white.
-    let white = gray_content_blocks(seed, W, H, 1000, 50, 255, 120, 200);
+    // Gutter sits just before each 1000px target cut so it can be selected.
+    let white = gray_content_blocks(seed, W, H, 950, 50, 255, 120, 200);
     // 2) Black gutter: same layout, background 0, content 60..140.
-    let black = gray_content_blocks(seed, W, H, 1000, 50, 0, 60, 140);
+    let black = gray_content_blocks(seed, W, H, 950, 50, 0, 60, 140);
     // 3) Gradient: vertical ramp, no gutters.
     let gradient = gradient_raster(W, H);
     // 4) Textured "text block": dense noise inside content areas.
