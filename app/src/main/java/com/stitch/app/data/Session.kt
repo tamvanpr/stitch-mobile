@@ -73,6 +73,10 @@ object Session {
     val jobStatus = mutableStateOf(NativeBridge.JobStatus("idle"))
     val message = mutableStateOf("")
     val resultFiles = mutableStateOf<List<String>>(emptyList())
+    val stripPath = mutableStateOf("")
+    val cuts = mutableStateOf<List<Int>>(emptyList())
+    val cutRisks = mutableStateOf<List<Boolean>>(emptyList())
+    val lockedCuts = mutableStateOf<Set<Int>>(emptySet())
 
     fun load(ctx: Context) {
         settings.value = SettingsStore.load(ctx)
@@ -123,6 +127,25 @@ object Session {
             .lowercase()
             .replace(Regex("(\\d+)")) { m -> m.value.padStart(12, '0') }
 
+    /** Move one cut, respecting FR-09: each slice ≤ maxSliceH. */
+    fun adjustCut(index: Int, newY: Int): Boolean {
+        val list = cuts.value.toMutableList()
+        if (index !in list.indices || index in lockedCuts.value) return false
+        val prev = if (index == 0) 0 else list[index - 1]
+        val next = if (index == list.lastIndex) Int.MAX_VALUE else list[index + 1]
+        val upper = minOf(next - 1, prev + settings.value.maxSliceH)
+        if (upper <= prev) return false
+        list[index] = newY.coerceIn(prev + 1, upper)
+        cuts.value = list
+        return true
+    }
+
+    fun toggleLock(index: Int) {
+        val set = lockedCuts.value.toMutableSet()
+        if (!set.add(index)) set.remove(index)
+        lockedCuts.value = set
+    }
+
     /** Build the JSON plan consumed by the Rust `stitch` job. */
     fun planJson(): JSONObject {
         val s = settings.value
@@ -139,7 +162,9 @@ object Session {
             .put("format", s.format)
             .put("quality", s.quality)
             .put("max_slice_h", s.maxSliceH)
-            .put("cuts", JSONArray())
+            .put("cuts", JSONArray().also { arr ->
+                cuts.value.sorted().forEach { arr.put(it) }
+            })
             .put("prefix", "strip")
     }
 

@@ -80,6 +80,8 @@ fun ExportScreen(nav: NavHostController) {
             if (result.state == "done") {
                 val arr = JSONObject(result.result ?: "{}").optJSONArray("files") ?: JSONArray()
                 Session.resultFiles.value = (0 until arr.length()).map { arr.optString(it) }
+                Session.stripPath.value = Session.resultFiles.value
+                    .firstOrNull { File(it).name.contains("_000.") } ?: ""
                 Session.message.value = "Selesai / done: ${Session.resultFiles.value.size} file(s)"
             } else {
                 Session.message.value = "Gagal / failed: ${result.error ?: result.state}"
@@ -164,6 +166,11 @@ fun ExportScreen(nav: NavHostController) {
             }
             Text(Session.message.value, style = MaterialTheme.typography.bodySmall)
 
+            if (Session.stripPath.value.isNotBlank()) {
+                Button(onClick = { nav.navigate("preview") }) {
+                    Text(tr("Atur potongan (preview)" to "Adjust cuts (preview)"))
+                }
+            }
             if (Session.resultFiles.value.isNotEmpty()) {
                 Button(onClick = { folderLauncher.launch(null) }) {
                     Text(tr("Simpan ke folder" to "Save to folder"))

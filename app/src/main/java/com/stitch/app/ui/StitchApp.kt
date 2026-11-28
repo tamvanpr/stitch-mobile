@@ -11,6 +11,7 @@ import com.stitch.app.data.Session
 import com.stitch.app.ui.screens.EditorScreen
 import com.stitch.app.ui.screens.ExportScreen
 import com.stitch.app.ui.screens.HomeScreen
+import com.stitch.app.ui.screens.PreviewScreen
 import com.stitch.app.ui.screens.SettingsScreen
 import com.stitch.app.ui.theme.StitchTheme
 
@@ -32,6 +33,7 @@ fun StitchApp() {
             composable("home") { HomeScreen(nav) }
             composable("editor") { EditorScreen(nav) }
             composable("export") { ExportScreen(nav) }
+            composable("preview") { PreviewScreen(nav) }
             composable("settings") { SettingsScreen(nav) }
         }
     }
