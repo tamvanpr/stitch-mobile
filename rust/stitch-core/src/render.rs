@@ -12,8 +12,11 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use image::metadata::Orientation;
-use image::{DynamicImage, GenericImageView, ImageDecoder, ImageReader, RgbaImage};
+use image::{
+    imageops, DynamicImage, GenericImageView, GrayImage, ImageDecoder, ImageReader, Luma, RgbaImage,
+};
 
+use crate::analyze::{self, Sensitivity};
 use crate::plan::{OutputFormat, OutputMode, Plan};
 
 /// Keep native peak low enough for 4 GB devices (PRD FR-07: ~300 MB).
@@ -166,6 +169,72 @@ pub fn render_with(
 
     progress(1.0);
     Ok(out)
+}
+
+/// Compute safe-cut positions for a plan from a cheap downsampled grayscale
+/// strip. Called by the stitch job when the user has not set manual cuts.
+pub fn auto_cuts(plan: &Plan, sensitivity: Sensitivity) -> Result<Vec<u32>, RenderError> {
+    if plan.inputs.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut widths = Vec::with_capacity(plan.inputs.len());
+    let mut heights = Vec::with_capacity(plan.inputs.len());
+    for input in &plan.inputs {
+        let (w, h) = oriented_dims(&input.path)?;
+        widths.push(w);
+        heights.push(h);
+    }
+    let strip_width = widths.into_iter().max().unwrap_or(0);
+    if strip_width == 0 {
+        return Ok(Vec::new());
+    }
+    let total_h: u32 = heights
+        .iter()
+        .sum::<u32>()
+        .saturating_add(plan.gap.saturating_mul((plan.inputs.len() - 1) as u32));
+    if total_h == 0 {
+        return Ok(Vec::new());
+    }
+
+    let aw = strip_width.min(512) as u32;
+    let scale = aw as f64 / strip_width as f64;
+    let gap_ds = (plan.gap as f64 * scale).round().max(0.0) as usize;
+    let row_heights: Vec<u32> = heights
+        .iter()
+        .map(|h| ((*h as f64 * scale).round() as u32).max(1))
+        .collect();
+    let ah: usize = row_heights.iter().map(|h| *h as usize).sum::<usize>()
+        + gap_ds * (plan.inputs.len() - 1);
+    if ah == 0 {
+        return Ok(Vec::new());
+    }
+
+    let bg = parse_color(&plan.background);
+    let mut raster = GrayImage::from_pixel(aw, ah as u32, Luma([bg[0]]));
+    let mut y = 0usize;
+    for (input, target_h) in plan.inputs.iter().zip(row_heights.iter()) {
+        let page = load_page(&input.path)?;
+        let small = imageops::resize(&page, aw, *target_h, imageops::FilterType::Triangle);
+        let gray = DynamicImage::ImageRgba8(small).to_luma8();
+        let bytes = gray.as_raw();
+        for row in 0..*target_h as usize {
+            let src = &bytes[row * aw as usize..(row + 1) * aw as usize];
+            let dst = &mut raster.as_mut()[(y + row) * aw as usize..(y + row + 1) * aw as usize];
+            dst.copy_from_slice(src);
+        }
+        y += *target_h as usize + gap_ds;
+    }
+
+    let result = analyze::analyze(
+        raster.as_raw(),
+        aw as usize,
+        ah,
+        total_h as usize,
+        plan.max_slice_h as usize,
+        sensitivity,
+    )
+    .map_err(|e| RenderError::Plan(e.to_string()))?;
+    Ok(result.cuts.into_iter().map(|c| c.y as u32).collect())
 }
 
 /// Build the full strip only for small jobs.

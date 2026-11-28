@@ -98,6 +98,7 @@ fun ExportScreen(nav: NavHostController) {
             val params = JSONObject()
                 .put("plan", Session.planJson())
                 .put("out_dir", outDir.absolutePath)
+                .put("sensitivity", s.sensitivity)
             Session.resultFiles.value = emptyList()
             Session.stripPath.value = ""
             val id = NativeBridge.startJob(NativeBridge.JobKind.STITCH, params)

@@ -124,6 +124,14 @@ fn start_job(kind: &str, params: &str) -> u64 {
     id
 }
 
+fn parse_sensitivity(cfg: &serde_json::Value) -> stitch_core::analyze::Sensitivity {
+    match cfg.get("sensitivity").and_then(|v| v.as_str()).unwrap_or("low") {
+        "medium" => stitch_core::analyze::Sensitivity::Medium,
+        "high" => stitch_core::analyze::Sensitivity::High,
+        _ => stitch_core::analyze::Sensitivity::Low,
+    }
+}
+
 fn run_job(
     kind: &str,
     params: &str,
@@ -138,12 +146,17 @@ fn run_job(
                 .get("plan")
                 .cloned()
                 .ok_or_else(|| "missing plan".to_string())?;
-            let plan: Plan =
+            let mut plan: Plan =
                 serde_json::from_value(plan_value).map_err(|e| format!("bad plan: {e}"))?;
             let out_dir = cfg
                 .get("out_dir")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| "missing out_dir".to_string())?;
+            if plan.cuts.is_empty() {
+                // No manual cuts from the preview: run safe-cut analysis so
+                // slices avoid balloons/panels instead of cutting evenly.
+                plan.cuts = render::auto_cuts(&plan, parse_sensitivity(&cfg)).unwrap_or_default();
+            }
             let job2 = job.clone();
             let out = render::render_with(&plan, std::path::Path::new(out_dir), cancel, &|p| {
                 let mut g = lock_job(&job2);
@@ -164,15 +177,7 @@ fn run_job(
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| "missing strip".to_string())?;
             let max_h = cfg.get("max_h").and_then(|v| v.as_u64()).unwrap_or(10_000) as usize;
-            let sensitivity = cfg
-                .get("sensitivity")
-                .and_then(|v| v.as_str())
-                .unwrap_or("low");
-            let sens = match sensitivity {
-                "medium" => analyze::Sensitivity::Medium,
-                "high" => analyze::Sensitivity::High,
-                _ => analyze::Sensitivity::Low,
-            };
+            let sens = parse_sensitivity(&cfg);
             if cancel.load(Ordering::Relaxed) {
                 return Err("cancelled".into());
             }
