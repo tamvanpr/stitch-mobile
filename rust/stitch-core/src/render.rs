@@ -99,9 +99,10 @@ pub fn render_with(
         let page_w = page.width() as usize;
         let x0 = ((strip_width - page.width()) / 2) as usize;
         for py in 0..page.height() as usize {
-            let src = &page.as_raw()[py * page_w..(py + 1) * page_w];
-            let row = (y as usize + py) * strip_width as usize + x0;
-            let dst = &mut strip.as_mut()[row..row + page_w];
+            let src = &page.as_raw()[py * page_w * 4..(py + 1) * page_w * 4];
+            let pixel_start = (y as usize + py) * strip_width as usize + x0;
+            let byte_start = pixel_start * 4;
+            let dst = &mut strip.as_mut()[byte_start..byte_start + page_w * 4];
             dst.copy_from_slice(src);
         }
         y = y.saturating_add(page.height()).saturating_add(gap);
