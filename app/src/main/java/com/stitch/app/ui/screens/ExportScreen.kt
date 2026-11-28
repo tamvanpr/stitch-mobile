@@ -92,26 +92,41 @@ fun ExportScreen(nav: NavHostController) {
             Session.message.value = "Native engine tidak tersedia"
             return
         }
-        val outDir = File(context.cacheDir, "out")
-        outDir.deleteRecursively()
-        outDir.mkdirs()
-        val params = Session.planJson().put("out_dir", outDir.absolutePath)
-        Session.resultFiles.value = emptyList()
-        Session.stripPath.value = ""
-        Session.jobId.value = NativeBridge.startJob(NativeBridge.JobKind.STITCH, params)
-        ExportService.start(context)
-        scope.launch {
-            val result = Session.awaitJob(Session.jobId.value) { Session.jobStatus.value = it }
-            ExportService.stop(context)
-            if (result.state == "done") {
-                val arr = JSONObject(result.result ?: "{}").optJSONArray("files") ?: JSONArray()
-                Session.resultFiles.value = (0 until arr.length()).map { arr.optString(it) }
-                Session.stripPath.value = Session.resultFiles.value
-                    .firstOrNull { File(it).name.contains("_000.") } ?: ""
-                Session.message.value = "Selesai: ${Session.resultFiles.value.size} file"
-            } else {
-                Session.message.value = "Gagal: ${result.error ?: result.state}"
+        try {
+            val outDir = File(context.cacheDir, "out")
+            outDir.deleteRecursively()
+            outDir.mkdirs()
+            val params = Session.planJson().put("out_dir", outDir.absolutePath)
+            Session.resultFiles.value = emptyList()
+            Session.stripPath.value = ""
+            val id = NativeBridge.startJob(NativeBridge.JobKind.STITCH, params)
+            if (id <= 0) {
+                Session.message.value = "Gagal memulai job stitch"
+                return
             }
+            Session.jobId.value = id
+            ExportService.start(context)
+            scope.launch {
+                try {
+                    val result = Session.awaitJob(id) { Session.jobStatus.value = it }
+                    if (result.state == "done") {
+                        val arr = JSONObject(result.result ?: "{}").optJSONArray("files")
+                            ?: JSONArray()
+                        Session.resultFiles.value = (0 until arr.length()).map { arr.optString(it) }
+                        Session.stripPath.value = Session.resultFiles.value
+                            .firstOrNull { File(it).name.contains("_000.") } ?: ""
+                        Session.message.value = "Selesai: ${Session.resultFiles.value.size} file"
+                    } else {
+                        Session.message.value = "Gagal: ${result.error ?: result.state}"
+                    }
+                } catch (t: Throwable) {
+                    Session.message.value = "Error: ${t.message ?: t::class.simpleName}"
+                } finally {
+                    ExportService.stop(context)
+                }
+            }
+        } catch (t: Throwable) {
+            Session.message.value = "Error: ${t.message ?: t::class.simpleName}"
         }
     }
 
@@ -134,9 +149,52 @@ fun ExportScreen(nav: NavHostController) {
             Column(
                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
             ) {
+                SectionCard(tr("Output gambar" to "Image output")) {
+                    Text(
+                        tr("Format" to "Format"),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    val formats = listOf("jpeg", "webp", "png")
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        formats.forEachIndexed { i, f ->
+                            SegmentedButton(
+                                selected = s.format == f,
+                                onClick = { Session.updateSettings(context) { it.copy(format = f) } },
+                                shape = SegmentedButtonDefaults.itemShape(i, formats.size),
+                            ) { Text(f.uppercase()) }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("${tr("Kualitas" to "Quality")}: ${s.quality}")
+                    Slider(
+                        value = s.quality.toFloat(),
+                        onValueChange = { v ->
+                            Session.updateSettings(context) { it.copy(quality = v.toInt()) }
+                        },
+                        valueRange = 1f..100f,
+                        enabled = s.format != "png",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        tr("Lebar mengikuti gambar terbesar." to "Width follows the widest image."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                Spacer(Modifier.height(16.dp))
+                Button(
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    onClick = { nav.navigate("editor") },
+                ) {
+                    Text(tr("Atur urutan halaman" to "Reorder pages"))
+                }
+
+                Spacer(Modifier.height(16.dp))
                 SectionCard(tr("Potongan" to "Slices")) {
                     Text(
-                        tr("Maks tinggi per potongan" to "Max height per slice"),
+                        tr("Panjang maks per potongan (px)" to "Max slice length (px)"),
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Spacer(Modifier.height(8.dp))
@@ -167,20 +225,6 @@ fun ExportScreen(nav: NavHostController) {
                 }
 
                 Spacer(Modifier.height(16.dp))
-                SectionCard(tr("Format" to "Format")) {
-                    val formats = listOf("jpeg", "webp", "png")
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        formats.forEachIndexed { i, f ->
-                            SegmentedButton(
-                                selected = s.format == f,
-                                onClick = { Session.updateSettings(context) { it.copy(format = f) } },
-                                shape = SegmentedButtonDefaults.itemShape(i, formats.size),
-                            ) { Text(f.uppercase()) }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(16.dp))
                 SectionCard(tr("Mode output" to "Output mode")) {
                     val modes = listOf("strip", "slices", "both")
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -192,20 +236,6 @@ fun ExportScreen(nav: NavHostController) {
                             ) { Text(m) }
                         }
                     }
-                }
-
-                Spacer(Modifier.height(16.dp))
-                SectionCard(tr("Kualitas" to "Quality")) {
-                    Text("${tr("Kualitas" to "Quality")}: ${s.quality}")
-                    Slider(
-                        value = s.quality.toFloat(),
-                        onValueChange = { v ->
-                            Session.updateSettings(context) { it.copy(quality = v.toInt()) }
-                        },
-                        valueRange = 1f..100f,
-                        enabled = s.format != "png",
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                 }
 
                 Spacer(Modifier.height(16.dp))

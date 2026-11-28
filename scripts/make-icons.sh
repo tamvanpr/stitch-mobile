@@ -25,17 +25,8 @@ ALPHA_MEAN="$("$CONV" "$SRC" -alpha extract -format '%[fx:mean]' info:)"
 ALPHA_PCT="$(awk -v m="$ALPHA_MEAN" 'BEGIN { printf "%.1f", m * 100 }')"
 BBOX="$("$CONV" "$TMP/norm.png" -format '%@' info:)"
 
-# 2. Adaptive background: dominant/edge color of the logo, teal fallback.
-DOM="$(printf '%s\n' "$("$CONV" "$SRC" -format %c histogram:info:- | sort -nr | head -n 1)" \
-  | grep -o '#[0-9A-Fa-f]\{6,8\}' | head -n 1 || true)"
-CORNER="$(printf '%s\n' "$("$CONV" "$SRC" -crop 1x1+0+0 +repage -format %c info:)" \
-  | grep -o '#[0-9A-Fa-f]\{6,8\}' | head -n 1 || true)"
+# 2. Adaptive/splash background: always the app teal (logo stays transparent).
 BG_HEX="#0F766E"
-if awk -v m="$ALPHA_MEAN" 'BEGIN { exit !(m > 0.99) }'; then
-  if [ -n "$CORNER" ]; then BG_HEX="${CORNER:0:7}"; fi
-elif [ -n "$DOM" ]; then
-  BG_HEX="${DOM:0:7}"
-fi
 
 cat > "$RES/values/ic_launcher_background.xml" <<XML
 <?xml version="1.0" encoding="utf-8"?>

@@ -48,7 +48,9 @@ import com.stitch.app.data.Session
 import com.stitch.app.data.StagingService
 import com.stitch.app.ui.theme.AppShape
 import com.stitch.app.ui.tr
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -61,29 +63,40 @@ fun HomeScreen(nav: NavHostController) {
     val busy = remember { mutableStateOf(false) }
     val staging = remember(context) { StagingService(context) }
 
+    fun stageFiles(uris: List<Uri>, fromFolder: Boolean) {
+        if (uris.isEmpty()) return
+        busy.value = true
+        Session.message.value = tr("Menyiapkan gambar..." to "Preparing images...")
+        scope.launch(Dispatchers.IO) {
+            try {
+                val report = if (fromFolder) {
+                    staging.stageFolder(uris.first(), recursive = true)
+                } else {
+                    staging.stageImages(uris)
+                }
+                Session.setInputs(report.staged.map { it.absolutePath })
+                Session.naturalSort()
+                withContext(Dispatchers.Main) { nav.navigate("export") }
+                Session.message.value =
+                    "Staged ${report.staged.size}, skipped ${report.skipped.size}"
+            } catch (t: Throwable) {
+                Session.message.value = "Gagal: ${t.message ?: t::class.simpleName}"
+            } finally {
+                busy.value = false
+            }
+        }
+    }
+
     val bulkLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetMultipleContents()
-    ) { uris: List<Uri> ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        busy.value = true
-        val report = staging.stageImages(uris)
-        Session.setInputs(report.staged.map { it.absolutePath })
-        Session.naturalSort()
-        Session.message.value = "Staged ${report.staged.size}, skipped ${report.skipped.size}"
-        busy.value = false
-    }
+    ) { uris: List<Uri> -> stageFiles(uris, fromFolder = false) }
 
     val folderLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
     ) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         persistPermission(context, uri)
-        busy.value = true
-        val report = staging.stageFolder(uri, recursive = true)
-        Session.setInputs(report.staged.map { it.absolutePath })
-        Session.naturalSort()
-        Session.message.value = "Staged ${report.staged.size}, skipped ${report.skipped.size}"
-        busy.value = false
+        stageFiles(listOf(uri), fromFolder = true)
     }
 
     val zipLauncher = rememberLauncherForActivityResult(
@@ -99,23 +112,29 @@ fun HomeScreen(nav: NavHostController) {
             return@rememberLauncherForActivityResult
         }
         busy.value = true
-        scope.launch {
-            val params = JSONObject()
-                .put("archive", archive)
-                .put("out_dir", staging.inputsDir.absolutePath)
-            val id = NativeBridge.startJob(NativeBridge.JobKind.UNZIP, params)
-            val status = Session.awaitJob(id) { Session.jobStatus.value = it }
-            if (status.state == "done") {
-                val extracted = JSONObject(status.result ?: "{}").optJSONArray("extracted")
-                    ?: JSONArray()
-                val paths = (0 until extracted.length()).map { extracted.optString(it) }
-                Session.setInputs(paths)
-                Session.naturalSort()
-                Session.message.value = "ZIP: ${paths.size} gambar"
-            } else {
-                Session.message.value = "ZIP gagal: ${status.error ?: status.state}"
+        scope.launch(Dispatchers.IO) {
+            try {
+                val params = JSONObject()
+                    .put("archive", archive)
+                    .put("out_dir", staging.inputsDir.absolutePath)
+                val id = NativeBridge.startJob(NativeBridge.JobKind.UNZIP, params)
+                val status = Session.awaitJob(id) { Session.jobStatus.value = it }
+                if (status.state == "done") {
+                    val extracted = JSONObject(status.result ?: "{}").optJSONArray("extracted")
+                        ?: JSONArray()
+                    val paths = (0 until extracted.length()).map { extracted.optString(it) }
+                    Session.setInputs(paths)
+                    Session.naturalSort()
+                    withContext(Dispatchers.Main) { nav.navigate("export") }
+                    Session.message.value = "ZIP: ${paths.size} gambar"
+                } else {
+                    Session.message.value = "ZIP gagal: ${status.error ?: status.state}"
+                }
+            } catch (t: Throwable) {
+                Session.message.value = "Gagal: ${t.message ?: t::class.simpleName}"
+            } finally {
+                busy.value = false
             }
-            busy.value = false
         }
     }
 
@@ -192,7 +211,14 @@ fun HomeScreen(nav: NavHostController) {
             )
 
             Spacer(Modifier.height(24.dp))
-            if (busy.value) CircularProgressIndicator()
+            if (busy.value) {
+                CircularProgressIndicator()
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    tr("Menyiapkan gambar..." to "Preparing images..."),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             Button(
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 enabled = Session.inputs.value.isNotEmpty() && !busy.value,

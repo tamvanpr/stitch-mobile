@@ -57,8 +57,8 @@ The final scissors logo is committed at `assets/logo-src.png`. Every CI and
 release build runs `scripts/make-icons.sh` (ImageMagick, installed by the
 workflow) to regenerate adaptive foreground/monochrome layers, legacy launcher
 icons and the matching splash. The adaptive background and splash background
-color follow the logo's dominant/edge color (logged in CI); the app UI palette
-stays teal. This is a personal app; there are no Play Store artifacts.
+color are the app teal `#0F766E`; the transparent logo is kept as-is. This is a
+personal app; there are no Play Store artifacts.
 
 To change the logo, overwrite `assets/logo-src.*` with the new artwork (the
 script detects PNG/JPEG/WebP by magic bytes) and push. No generated icon files
