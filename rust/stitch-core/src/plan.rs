@@ -1,5 +1,5 @@
-//! Stitch plan: input ordering, width normalization, gap, background
-//! (FR-05, FR-06), and output naming (FR-10).
+//! Stitch plan: input ordering, gap, background (FR-05/06) and output
+//! naming (FR-10). Strip width is the widest input, never normalized.
 
 use serde::{Deserialize, Serialize};
 
