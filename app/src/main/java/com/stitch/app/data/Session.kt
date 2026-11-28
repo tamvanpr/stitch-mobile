@@ -88,6 +88,14 @@ object Session {
         inputs.value = paths
     }
 
+    /** Generic move used by drag-and-drop (FR-04). */
+    fun move(from: Int, to: Int) {
+        val list = inputs.value.toMutableList()
+        if (from !in list.indices || to !in list.indices) return
+        list.add(to, list.removeAt(from))
+        inputs.value = list
+    }
+
     fun moveUp(i: Int) {
         val list = inputs.value.toMutableList()
         if (i <= 0 || i >= list.size) return

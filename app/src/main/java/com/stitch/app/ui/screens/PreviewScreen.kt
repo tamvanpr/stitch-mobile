@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
@@ -28,6 +29,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +58,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Interactive strip preview: auto-safe-cut, draggable numbered cuts, zoom (FR-08/09/12). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PreviewScreen(nav: NavHostController) {
     val scope = rememberCoroutineScope()
@@ -116,6 +119,10 @@ fun PreviewScreen(nav: NavHostController) {
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
             val risks = Session.cutRisks.value
+            val fallbackColor = MaterialTheme.colorScheme.primary
+            val cutColors = risks.indices.map { i ->
+                if (risks[i]) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+            }
             Text(
                 text = "${Session.cuts.value.size} " + tr("potongan" to "cuts") +
                     " | " + tr("maks" to "max") + " $maxH px",
@@ -174,13 +181,8 @@ fun PreviewScreen(nav: NavHostController) {
                         }
                         for ((i, y) in Session.cuts.value.withIndex()) {
                             val py = y * size.height / fullHeight
-                            val color = if (risks.getOrNull(i) == true) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.primary
-                            }
                             drawLine(
-                                color = color,
+                                color = cutColors.getOrNull(i) ?: fallbackColor,
                                 start = Offset(0f, py),
                                 end = Offset(size.width, py),
                                 strokeWidth = if (selected.value == i) 5f else 2f,

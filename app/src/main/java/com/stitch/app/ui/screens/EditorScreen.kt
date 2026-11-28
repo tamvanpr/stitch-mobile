@@ -15,7 +15,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.SortByAlpha
@@ -24,6 +26,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,12 +44,13 @@ import coil3.compose.AsyncImage
 import com.stitch.app.data.Session
 import com.stitch.app.ui.theme.AppShape
 import com.stitch.app.ui.tr
+import sh.calvin.reorderable.ReorderableCollectionItemScope
 import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.draggableHandle
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.io.File
 
 /** Page editor: drag reorder, natural sort, reverse, remove (FR-04). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditorScreen(nav: NavHostController) {
     val listState = rememberLazyListState()
@@ -115,8 +119,8 @@ fun EditorScreen(nav: NavHostController) {
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     itemsIndexed(Session.inputs.value, key = { _, path -> path }) { index, path ->
-                        ReorderableItem(reorderState, key = path) {
-                            PageRow(index = index, path = path)
+                        ReorderableItem(reorderState, key = path) { _ ->
+                            PageRow(index = index, path = path, scope = this)
                         }
                     }
                 }
@@ -136,7 +140,7 @@ fun EditorScreen(nav: NavHostController) {
 }
 
 @Composable
-private fun PageRow(index: Int, path: String) {
+private fun PageRow(index: Int, path: String, scope: ReorderableCollectionItemScope) {
     Card(
         shape = AppShape.Card,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -147,7 +151,7 @@ private fun PageRow(index: Int, path: String) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(
-                modifier = Modifier.draggableHandle(),
+                modifier = with(scope) { Modifier.draggableHandle() },
                 onClick = {},
             ) {
                 Icon(

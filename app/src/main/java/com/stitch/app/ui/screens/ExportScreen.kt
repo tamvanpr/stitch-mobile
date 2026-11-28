@@ -15,9 +15,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FolderOutput
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Visualize
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -260,7 +262,7 @@ fun ExportScreen(nav: NavHostController) {
                         )
                         Spacer(Modifier.height(8.dp))
                         Button(onClick = { folderLauncher.launch(null) }) {
-                            Icon(Icons.Filled.FolderOutput, contentDescription = null)
+                            Icon(Icons.Filled.Folder, contentDescription = null)
                             Spacer(Modifier.size(8.dp))
                             Text(tr("Simpan ke folder" to "Save to folder"))
                         }
@@ -271,7 +273,7 @@ fun ExportScreen(nav: NavHostController) {
                         }
                         if (Session.stripPath.value.isNotBlank()) {
                             Button(onClick = { nav.navigate("preview") }) {
-                                Icon(Icons.Filled.Visualize, contentDescription = null)
+                                Icon(Icons.Filled.Visibility, contentDescription = null)
                                 Spacer(Modifier.size(8.dp))
                                 Text(tr("Atur potongan" to "Adjust cuts"))
                             }
