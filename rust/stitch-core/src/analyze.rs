@@ -97,7 +97,7 @@ pub fn analyze(
     let min_band_full = 6.0_f64 * ds;
     // Very wide quiet regions are usually balloon interiors or blank pages,
     // not gutters. Cap the band width so cuts stay narrow and predictable.
-    let max_band_full = (0.01 * max_h as f64).max(48.0);
+    let max_band_full = (0.01 * max_h as f64).clamp(64.0, 96.0);
 
     // 1. Per-row stats.
     let mut stds: Vec<f32> = Vec::with_capacity(height);
