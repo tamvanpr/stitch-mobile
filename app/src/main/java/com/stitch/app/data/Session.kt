@@ -10,7 +10,7 @@ import java.io.File
 
 /** Settings persisted across launches (FR-13). */
 data class Settings(
-    val theme: String = "dark",
+    val theme: String = "light",
     val language: String = "id",
     val maxSliceH: Int = 10_000,
     val gap: Int = 0,
