@@ -82,7 +82,9 @@ class StagingService(private val context: Context) {
                 if (recursive) walk(child, depth + 1, staged, skipped, recursive)
             } else if (isImage(child.name ?: "")) {
                 try {
-                    val target = inputsDir.resolve("tree_${staged.size}_${child.name}")
+                    val base = child.name ?: "tree_${staged.size}"
+                    val named = if (base.contains('.')) base else "$base.${mimeExt(child.type)}"
+                    val target = inputsDir.resolve("tree_${staged.size}_$named")
                     context.contentResolver.openInputStream(child.uri)?.use { input ->
                         FileOutputStream(target).use { input.copyTo(it) }
                     } ?: run {
@@ -99,13 +101,23 @@ class StagingService(private val context: Context) {
 
     private fun resolveName(uri: Uri, index: Int): String {
         val last = uri.lastPathSegment ?: "image_$index"
-        val clean = last.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        var clean = last.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        if (!clean.contains('.')) {
+            clean = "$clean.${mimeExt(context.contentResolver.getType(uri))}"
+        }
         return "in_${index}_${clean}"
+    }
+
+    /** SAF sometimes hides extensions; fall back to the reported MIME type. */
+    private fun mimeExt(mime: String?): String = when {
+        mime?.contains("png") == true -> "png"
+        mime?.contains("webp") == true -> "webp"
+        else -> "jpg"
     }
 
     private fun isImage(name: String): Boolean {
         val ext = name.substringAfterLast('.', "").lowercase()
-        return ext in setOf("jpg", "jpeg", "png", "webp", "bmp")
+        return ext in setOf("jpg", "jpeg", "png", "webp")
     }
 
     /** Copy a SAF-selected ZIP/CBZ into cache for the native `unzip` job. */

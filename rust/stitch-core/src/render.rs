@@ -191,7 +191,7 @@ impl GenericImageView for RgbView<'_> {
 
 /// Oriented dimensions from the header only (no full decode).
 fn oriented_dims(path: &str) -> Result<(u32, u32), RenderError> {
-    let reader = ImageReader::open(path)?;
+    let reader = ImageReader::open(path)?.with_guessed_format()?;
     let mut decoder = reader.into_decoder()?;
     let (w, h) = decoder.dimensions();
     let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
@@ -207,7 +207,7 @@ fn oriented_dims(path: &str) -> Result<(u32, u32), RenderError> {
 
 /// Decode one input and apply its EXIF orientation.
 fn load_page(path: &str) -> Result<RgbaImage, RenderError> {
-    let reader = ImageReader::open(path)?;
+    let reader = ImageReader::open(path)?.with_guessed_format()?;
     let mut decoder = reader.into_decoder()?;
     let orientation = decoder.orientation().ok();
     let mut img = DynamicImage::from_decoder(decoder)?;
